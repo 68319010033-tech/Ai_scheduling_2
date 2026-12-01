@@ -15,7 +15,7 @@ export default createRouter({
          { path: 'validate', component: () => import('../views/ValidateView.vue'), meta: { title: 'ตรวจสอบข้อมูล' } },
         { path: 'generate', component: () => import('../views/GenerateView.vue'), meta: { title: 'จัดตารางสอน' } },
         { path: 'timetable', component: () => import('../views/TimetableView.vue'), meta: { title: 'ตารางสอน' } },
-        { path: 'export', component: placeholder, meta: { title: 'ส่งออก' } },
+        { path: '/export', name: 'export', component: () => import('../views/ExportView.vue') },
       ],
     },
   ],

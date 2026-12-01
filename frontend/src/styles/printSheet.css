@@ -1,0 +1,43 @@
+/* ตารางทางการขาว-ดำ ใช้ทั้งพรีวิวบนจอและในหน้าต่างพิมพ์ (นำเข้าแบบ ?inline ใน PrintView.vue) */
+.sheet {
+  font-family: 'Sarabun', 'Noto Sans Thai', 'Leelawadee UI', Tahoma, sans-serif;
+  color: #000;
+  background: #fff;
+  box-sizing: border-box;
+  line-height: 1.35;
+  break-inside: avoid;
+}
+.sheet h2 { font-size: 14pt; font-weight: 700; margin: 0 0 2mm; }
+.sheet table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.sheet th, .sheet td {
+  border: 0.3mm solid #000;
+  text-align: center;
+  vertical-align: middle;
+  padding: 0.5mm 1mm;
+  overflow-wrap: anywhere;
+}
+.sheet thead th { background: #e5e5e5; font-weight: 700; }
+.sheet th small { display: block; font-weight: 400; font-size: 0.8em; }
+.sheet .tt-sum { margin-bottom: 3mm; }
+.sheet .tt-sum td.tl { text-align: left; }
+.sheet .tt-sum col.c-code { width: 24%; }
+.sheet .tt-grid td { height: var(--rh); }
+.sheet .tt-grid th:first-child { width: 14mm; }
+.sheet .tt-lunch { background: #d4d4d4; }
+.sheet .blk { font-size: var(--fs); }
+.sheet .blk b { display: block; }
+.sheet .blk span { display: block; }
+
+.sheet.land { --fs: 8pt; --rh: 20mm; font-size: 9pt; }
+.sheet.land { break-after: page; }
+.sheet.land:last-child { break-after: auto; }
+
+.sheet.port { --fs: 6.5pt; --rh: 14mm; font-size: 7.5pt; }
+.sheet.port h2 { font-size: 11pt; }
+.sheet.port:nth-child(odd) { margin-bottom: 6mm; }
+.sheet.port:nth-child(even) { break-after: page; }
+.sheet.port:last-child { break-after: auto; }
+
+.preview .sheet { border: 1px solid #cbd5e1; padding: 6mm; margin-bottom: 12px; }
+.preview .sheet.land { width: 277mm; }
+.preview .sheet.port { width: 190mm; }
