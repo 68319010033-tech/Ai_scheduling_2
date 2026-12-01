@@ -29,3 +29,4 @@ export const createSolveJob = (payload, idempotencyKey) =>
 export const getSolveJob = (id) => (isMock ? mock.getSolveJob(id) : request('GET', `/solve-jobs/${id}`))
 
 export const cancelSolveJob = (id) => (isMock ? mock.cancelSolveJob(id) : request('POST', `/solve-jobs/${id}/cancel`))
+export const getSchedule = (id) => (isMock ? mock.getSchedule(id) : request('GET', `/schedules/${id}`))
