@@ -1,8 +1,8 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
-import { Eye, EyeOff, Loader2, CheckCircle2 } from 'lucide-vue-next'
-import { resetPassword } from '../lib/authApi'
+import { Eye, EyeOff, Loader2, CheckCircle2 } from '@lucide/vue'
+import { resetPassword } from '../lib/api'
 
 const route = useRoute()
 const router = useRouter()

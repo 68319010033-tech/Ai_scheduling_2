@@ -42,7 +42,7 @@ const health = ref('checking')
 async function checkHealth() {
   health.value = 'checking'
   try {
-    const res = await fetch('/api/health', { signal: AbortSignal.timeout(5000) })
+    const res = await fetch('/api/health', { credentials: 'include', signal: AbortSignal.timeout(5000) })
     if (res.status >= 500) {
       health.value = 'down'
       return

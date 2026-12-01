@@ -25,6 +25,7 @@ export const useJobStore = defineStore('job', () => {
   let pollTimer = null
   let tickTimer = null
   let startedAt = 0
+  let pendingPayload = ''
   let pendingKey = '' // ใช้ key เดิมซ้ำเมื่อ retry คำขอเดิมที่ยังส่งไม่สำเร็จ
 
   const stale = computed(
@@ -38,7 +39,7 @@ export const useJobStore = defineStore('job', () => {
   function fail(e) {
     stop()
     status.value = 'failed'
-    error.value = { code: e.code, message: e.message, details: e.details }
+    error.value = { status: e.status, code: e.code, message: e.message, details: e.details }
   }
   function setAll(value) {
     for (const r of RULES) rules.value[r.id] = value
@@ -59,10 +60,16 @@ export const useJobStore = defineStore('job', () => {
     scheduleId.value = ''
     status.value = 'submitting'
     usedRules.value = { ...rules.value }
+    const payload = { datasetId, datasetVersion, rules: { ...rules.value }, seed: seed.value }
+    const serialized = JSON.stringify(payload)
+    if (pendingPayload !== serialized) {
+      pendingPayload = serialized
+      pendingKey = ''
+    }
     pendingKey ||= crypto.randomUUID()
     try {
       const res = await api.createSolveJob(
-        { datasetId, datasetVersion, rules: { ...rules.value }, seed: seed.value },
+        payload,
         pendingKey,
       )
       pendingKey = ''
@@ -73,6 +80,7 @@ export const useJobStore = defineStore('job', () => {
       tickTimer = setInterval(() => (elapsed.value = (Date.now() - startedAt) / 1000), 200)
       poll()
     } catch (e) {
+      if (e.status >= 400 && e.status < 500) pendingKey = ''
       fail(e)
     }
   }

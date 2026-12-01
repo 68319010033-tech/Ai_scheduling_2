@@ -3,10 +3,10 @@ import * as mock from './mockApi'
 export const isMock = import.meta.env.VITE_USE_MOCK === 'true'
 
 let refreshing = null // คำขอ refresh ที่ค้างอยู่ ใช้ร่วมกันทุกคำขอ
-const NO_REFRESH = ['/auth/login', '/auth/register', '/auth/google', '/auth/refresh', '/auth/logout', '/auth/forgot-password', '/auth/reset-password']
+const NO_REFRESH = ['/auth/config', '/auth/login', '/auth/register', '/auth/google', '/auth/refresh', '/auth/logout', '/auth/forgot-password', '/auth/reset-password']
 
 function refreshSession() {
-  refreshing ||= fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' })
+  refreshing ||= fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
     .then((r) => r.ok)
     .catch(() => false)
     .finally(() => (refreshing = null))
@@ -16,7 +16,7 @@ function refreshSession() {
 async function request(method, path, body, headers = {}, retried = false) {
   const res = await fetch(`/api${path}`, {
     method,
-    credentials: 'same-origin',
+    credentials: 'include',
     headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
     body: body ? JSON.stringify(body) : undefined,
   })
@@ -36,7 +36,11 @@ async function request(method, path, body, headers = {}, retried = false) {
 }
 
 // บัญชีผู้ใช้
-export const getAuthConfig = () => request('GET', '/auth/config')
+let authConfig
+export const getAuthConfig = () => (authConfig ||= request('GET', '/auth/config').catch((error) => {
+  authConfig = undefined
+  throw error
+}))
 export const getMe = () => request('GET', '/auth/me')
 export const login = (body) => request('POST', '/auth/login', body)
 export const register = (body) => request('POST', '/auth/register', body)
@@ -45,8 +49,8 @@ export const logout = () => request('POST', '/auth/logout')
 export const forgotPassword = (email) => request('POST', '/auth/forgot-password', { email })
 export const resetPassword = (token, password) => request('POST', '/auth/reset-password', { token, password })
 
-export const importDataset = (files) =>
-  isMock ? mock.importDataset(files) : request('POST', '/datasets/import', { files })
+export const importDataset = (files, mode = 'auto') =>
+  isMock ? mock.importDataset(files) : request('POST', '/datasets/import', { files, mode })
 
 export const createSolveJob = (payload, idempotencyKey) =>
   isMock ? mock.createSolveJob(payload) : request('POST', '/solve-jobs', payload, { 'Idempotency-Key': idempotencyKey })
@@ -59,6 +63,9 @@ export const getSchedule = (id) => (isMock ? mock.getSchedule(id) : request('GET
 // บันทึก / เปิดซ้ำ (ใช้กับ backend จริงเท่านั้น)
 const real = (method, path, body) =>
   isMock ? Promise.reject(new Error('โหมดจำลองยังไม่รองรับการบันทึก')) : request(method, path, body)
+
+export const saveDecisions = (id, body) => real('PUT', `/datasets/${id}/decisions`, body)
+export const applySuggestions = (id, body) => real('POST', `/datasets/${id}/suggestions/apply`, body)
 
 export const saveDataset = (id, name) => real('POST', `/datasets/${id}/save`, { name })
 export const listDatasets = () => real('GET', '/datasets')

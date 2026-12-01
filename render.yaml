@@ -34,7 +34,7 @@ services:
       - key: APP_ORIGIN
         sync: false
       - key: COOKIE_SAMESITE
-        value: none
+        value: lax
       - key: BREVO_API_KEY
         sync: false
       - key: BREVO_SENDER_EMAIL

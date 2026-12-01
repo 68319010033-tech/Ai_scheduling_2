@@ -1,5 +1,6 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { Play, Square, RotateCcw } from '@lucide/vue'
 import { isMock } from '../lib/api'
 import { RULES, useJobStore } from '../stores/job'
@@ -7,7 +8,13 @@ import { useDatasetStore } from '../stores/dataset'
 
 const job = useJobStore()
 const ds = useDatasetStore()
-const busy = computed(() => ['submitting', 'queued', 'running'].includes(job.status))
+const router = useRouter()
+watch(() => job.scheduleId, (id) => {
+  if (id && job.status === 'succeeded') router.push('/timetable')
+})
+const preparing = ref(false)
+const preparationError = ref('')
+const busy = computed(() => preparing.value || ['submitting', 'queued', 'running'].includes(job.status))
 const LABEL = {
   idle: 'ยังไม่เริ่ม',
   submitting: 'กำลังส่งงาน',
@@ -17,7 +24,34 @@ const LABEL = {
   failed: 'ล้มเหลว',
   cancelled: 'ยกเลิกแล้ว',
 }
-const run = () => job.start(ds.datasetId, ds.datasetVersion)
+const homeroom = computed(() => !isMock && job.rules['class.homeroom'])
+const teachers = computed(() => ds.tables.teacher?.rows ?? [])
+const missingAdvisors = computed(() => homeroom.value && ds.homeroomOptions.some(
+  (group) => !ds.advisorMap[group.group_id],
+))
+
+async function run() {
+  if (busy.value || missingAdvisors.value) return
+  const id = ds.datasetId
+  preparing.value = true
+  preparationError.value = ''
+  try {
+    if (homeroom.value) await ds.saveAdvisors()
+    await job.start(id, ds.datasetVersion)
+    if (job.error?.code === 'VERSION_CONFLICT') {
+      await ds.recoverVersion(job.error, id)
+    }
+  } catch (error) {
+    try {
+      await ds.recoverVersion(error, id)
+      preparationError.value = error.message
+    } catch (reloadError) {
+      preparationError.value = reloadError.message
+    }
+  } finally {
+    preparing.value = false
+  }
+}
 </script>
 
 <template>
@@ -56,6 +90,21 @@ const run = () => job.start(ds.datasetId, ds.datasetVersion)
           </li>
         </ul>
 
+        <fieldset v-if="homeroom" class="mt-4 space-y-2" :disabled="busy">
+          <legend class="font-semibold">ครูที่ปรึกษาประจำกลุ่ม</legend>
+          <label v-for="group in ds.homeroomOptions" :key="group.group_id" class="block text-sm">
+            {{ group.group_name || group.group_id }}
+            <select v-model="ds.advisorMap[group.group_id]" class="ml-2 rounded-lg border px-3 py-2"
+              :class="ds.advisorMap[group.group_id] ? 'border-green-700' : 'border-red-700'" required>
+              <option :value="undefined" disabled>เลือกครูที่ปรึกษา</option>
+              <option v-for="teacher in teachers" :key="teacher.teacher_id" :value="teacher.teacher_id">
+                {{ teacher.teacher_name || teacher.teacher_id }}
+              </option>
+            </select>
+          </label>
+          <p v-if="missingAdvisors" class="text-sm text-red-700">กรุณาเลือกครูที่ปรึกษาให้ครบทุกกลุ่ม</p>
+        </fieldset>
+
         <label class="mt-4 block text-sm">
           Seed
           <input v-model.number="job.seed" type="number" min="0" class="mt-1 w-32 rounded-lg border border-slate-300 px-3 py-2" :disabled="busy" />
@@ -70,17 +119,18 @@ const run = () => job.start(ds.datasetId, ds.datasetVersion)
         <p v-if="job.stale" class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-amber-700">
           ผลลัพธ์นี้ใช้กฎชุดก่อนหน้า หากต้องการผลตามกฎที่เลือกตอนนี้ให้เริ่มใหม่
         </p>
+        <p v-if="preparationError" role="alert" class="mt-3 text-red-700">{{ preparationError }}</p>
         <div v-if="job.error" role="alert" class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-red-700">
           <p><span v-if="job.error.code" class="font-mono">{{ job.error.code }}: </span>{{ job.error.message }}</p>
           <pre v-if="job.error.details" class="mt-1 overflow-x-auto text-xs">{{ JSON.stringify(job.error.details, null, 2) }}</pre>
         </div>
 
         <div class="mt-4 flex flex-wrap gap-3">
-          <button v-if="!busy" class="flex items-center gap-2 rounded-lg bg-primary-700 px-4 py-2.5 font-semibold text-white hover:bg-primary-600" @click="run">
+          <button v-if="!busy" class="flex items-center gap-2 rounded-lg bg-primary-700 px-4 py-2.5 font-semibold text-white hover:bg-primary-600"  :disabled="missingAdvisors" @click="run">
             <component :is="job.status === 'idle' ? Play : RotateCcw" class="size-4" />
             {{ job.status === 'idle' ? 'เริ่มจัดตาราง' : 'เริ่มใหม่' }}
           </button>
-          <button v-else class="flex items-center gap-2 rounded-lg border border-red-300 px-4 py-2.5 font-semibold text-red-700 hover:bg-red-50" @click="job.cancel()">
+          <button v-else-if="!preparing && job.jobId" class="flex items-center gap-2 rounded-lg border border-red-300 px-4 py-2.5 font-semibold text-red-700 hover:bg-red-50" @click="job.cancel()">
             <Square class="size-4" /> ยกเลิก
           </button>
           <RouterLink v-if="job.status === 'succeeded'" to="/timetable" class="rounded-lg border border-primary-700 px-4 py-2.5 font-semibold text-primary-700 hover:bg-primary-50">

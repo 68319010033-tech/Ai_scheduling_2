@@ -6,15 +6,12 @@ import { useAuthStore } from '../stores/auth'
 const router = createRouter({
     history: createWebHistory(),
     routes: [
-        { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { public: true, title: 'เข้าสู่ระบบ' } },
+        { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), alias: ['/register', '/forgot-password'], meta: { public: true, title: 'เข้าสู่ระบบ' } },
         { path: '/reset-password', name: 'reset-password', component: () => import('../views/ResetPasswordView.vue'), meta: { public: true, title: 'ตั้งรหัสผ่านใหม่' } },
         {
             path: '/',
             component: AppShell,
             children: [
-                { path: '/register', component: () => import('../views/RegisterView.vue') },
-                { path: '/forgot-password', component: () => import('../views/ForgotPasswordView.vue') },
-                { path: '/reset-password', component: () => import('../views/ResetPasswordView.vue') },
                 { path: '', component: () => import('../views/HomeView.vue'), meta: { title: 'หน้าหลัก' } },
                 { path: 'upload', component: () => import('../views/UploadView.vue'), meta: { title: 'นำเข้าข้อมูล' } },
                 { path: 'validate', component: () => import('../views/ValidateView.vue'), meta: { title: 'ตรวจสอบข้อมูล' } },

@@ -26,7 +26,7 @@ async function loadCsv() {
   if (scheduleId.value && !isMock) {
     try {
       const res = await fetch(`/api/schedules/${encodeURIComponent(scheduleId.value)}/export?format=csv`, {
-        credentials: 'same-origin',
+        credentials: 'include',
       })
       if (res.ok) {
         text = await res.text()

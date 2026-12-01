@@ -172,6 +172,8 @@ export function createDatasetsRouter(store) {
       res.json({
         ...summarizeDataset(ds),
         tables: ds.tables,
+        suggestions: ds.suggestions || [],
+        sources: Object.fromEntries((ds.rawFiles || []).map(({ type, sourceName, sheet }) => [type, { sourceName, sheet }])),
       })
     } catch (err) {
       next(err)

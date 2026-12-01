@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { TriangleAlert, CircleAlert, CircleCheck, Undo2, Search } from '@lucide/vue'
 import { FILE_TYPES } from '../lib/fileTypes'
@@ -13,7 +13,10 @@ const PAGE_SIZE = 100
 const store = useDatasetStore()
 const router = useRouter()
 async function proceed() {
-    if (!store.datasetId) await store.saveToServer()
+    if (!store.datasetId) {
+        await store.saveToServer()
+        if (pendingSuggestions.value.length) return
+    }
     if (store.datasetId) router.push('/generate')
 }
 async function saveNamed(name) {
@@ -23,6 +26,13 @@ async function saveNamed(name) {
     await saveDataset(id, name)
     refreshKey.value++
     return id
+}
+const selectedSuggestions = ref([])
+const pendingSuggestions = computed(() => store.datasetId ? store.suggestions.filter((item) => item.status === 'pending') : [])
+watch(() => [store.datasetId, store.datasetVersion], () => { selectedSuggestions.value = [] })
+async function applySelected() {
+    await store.confirmSuggestions(selectedSuggestions.value)
+    selectedSuggestions.value = []
 }
 const refreshKey = ref(0)
 const loadSaved = async () => (await listDatasets()).datasets
@@ -113,6 +123,22 @@ const cellClass = (i, h) => {
 
 <template>
     <div class="space-y-5">
+        <section v-if="pendingSuggestions.length" class="rounded-2xl border border-slate-200 bg-white p-5">
+            <h2 class="font-semibold">รายการแนะนำให้แก้ไข ({{ pendingSuggestions.length }})</h2>
+            <ul class="mt-2 max-h-72 space-y-2 overflow-auto">
+                <li v-for="item in pendingSuggestions" :key="item.id">
+                    <label class="flex gap-2 text-sm">
+                        <input v-model="selectedSuggestions" type="checkbox" :value="item.id" :disabled="store.saving" />
+                        <span>{{ item.sourceName }} แถว {{ item.row }} · {{ item.column }} · {{ item.reason }}
+                            <span v-if="item.column !== '*'" class="block whitespace-pre-wrap">{{ JSON.stringify(item.originalValue) }} → {{ JSON.stringify(item.proposedValue) }}</span>
+                        </span>
+                    </label>
+                </li>
+            </ul>
+            <button class="mt-3 rounded-lg bg-primary-700 px-4 py-2 text-white disabled:opacity-40"
+                :disabled="store.saving || !selectedSuggestions.length" @click="applySelected">ยืนยันรายการที่เลือก</button>
+        </section>
+        <p v-if="store.saveError" role="alert" class="text-red-700">{{ store.saveError }}</p>
         <section v-if="!store.entries.length" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h1 class="text-2xl font-bold">ตรวจสอบข้อมูล</h1>
             <p class="mt-2 text-slate-600">ยังไม่มีข้อมูล กรุณานำเข้าไฟล์ก่อน</p>
@@ -145,6 +171,10 @@ const cellClass = (i, h) => {
                         <p class="text-2xl font-bold text-amber-700">{{ warningCount }}</p>
                     </div>
                 </div>
+                <button v-if="store.ready && errorCount && !store.datasetId && !isMock"
+                    class="mt-4 rounded-lg border px-4 py-2" :disabled="store.saving" @click="store.saveToServer()">
+                    ตรวจคำแนะนำการแก้ไขจากเซิร์ฟเวอร์
+                </button>
                 <div v-if="errorCount === 0 && readyFiles === 7"
                     class="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-green-50 p-3 text-primary-900">
                     <CircleCheck class="size-5" />
@@ -156,7 +186,6 @@ const cellClass = (i, h) => {
                     <SaveName label="ชื่อชุดข้อมูล" :save="saveNamed" :current-id="store.datasetId" />
                     <SavedList v-if="!isMock" title="ชุดข้อมูลที่บันทึกไว้" :load="loadSaved" :open="openSaved"
                         :remove="deleteDataset" :refresh-key="refreshKey" />
-                    <p v-if="store.saveError" role="alert" class="w-full text-red-700">{{ store.saveError }}</p>
                 </div>
             </section>
 

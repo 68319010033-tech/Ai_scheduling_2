@@ -55,12 +55,12 @@ All authenticated routes use same-origin / credentialed HTTP-only cookies (`ai_s
 
 ## Render Deployment (`Dockerfile` + `render.yaml`)
 
-- Root `Dockerfile` bundles Node 24 + Python 3 venv (`ortools>=9.11`) in a single service.
+- The root `Dockerfile` builds the Vue frontend and bundles it with Node 24 and the Python OR-Tools worker. Express serves the UI and API from the same HTTPS origin.
 - Start command: `npm start` (port `3000`, health check `/api/health`).
 - Set these `sync: false` environment variables in Render Dashboard:
-  - `APP_ORIGIN` — Deployed frontend origin (comma-separated if multiple, no trailing slash)
+  - `APP_ORIGIN` — Public HTTPS origin of the combined service, without a trailing slash. Password reset emails use this origin.
   - `FIREBASE_SERVICE_ACCOUNT_JSON` — Single-line Firebase service account JSON
   - `BREVO_API_KEY` — Brevo transactional API key (`xkeysib-...`)
   - `BREVO_SENDER_EMAIL` — Verified Brevo sender email
   - `GOOGLE_CLIENT_ID` — Google OAuth 2.0 Web Client ID (for Sign in with Google)
-- `COOKIE_SAMESITE` defaults to `none` in `render.yaml` for cross-origin Render frontend/backend domains (set `lax` if proxied on the same origin).
+- `COOKIE_SAMESITE` is set to `lax` for the combined service.

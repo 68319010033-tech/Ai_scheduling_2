@@ -5,7 +5,7 @@ export const FILE_TYPES = [
   { id: 'subject', label: 'รายวิชา', required: ['subject_id', 'subject_name', 'theory', 'practice', 'credit'], optional: [], key: ['subject_id'], ints: ['theory', 'practice'] },
   { id: 'teach', label: 'ครูผู้สอนรายวิชา (teach)', required: ['teacher_id', 'subject_id'], optional: [], key: ['teacher_id', 'subject_id'], ints: [] },
   { id: 'register', label: 'การลงทะเบียน (register)', required: ['group_id', 'subject_id'], optional: [], key: ['group_id', 'subject_id'], ints: [] },
-  { id: 'timeslot', label: 'คาบเรียน', required: ['timeslot_id', 'day', 'period', 'start', 'end'], optional: [], key: ['timeslot_id'], ints: ['timeslot_id', 'period'] },
+  { id: 'timeslot', label: 'คาบเรียน', required: ['timeslot_id', 'day', 'period', 'start', 'end'], optional: [], key: ['timeslot_id'], ints: ['period'] },
 ]
 
 // เดาประเภทจากหัวตาราง: ต้องมีคอลัมน์ required ครบ (หรืออย่างน้อย 2 คอลัมน์)

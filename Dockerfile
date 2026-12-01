@@ -1,3 +1,10 @@
+FROM node:24-bookworm-slim AS frontend-build
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
 FROM node:24-bookworm-slim
 
 # Install Python 3 runtime and venv for OR-Tools CP-SAT worker
@@ -19,6 +26,7 @@ COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev
 
 # Copy backend source and Python solver worker
+COPY --from=frontend-build /app/frontend/dist /app/frontend/dist
 COPY backend/src ./src
 COPY backend/worker ./worker
 

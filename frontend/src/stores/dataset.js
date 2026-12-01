@@ -18,11 +18,15 @@ const TABLE_COLUMNS = {
 export const useDatasetStore = defineStore('dataset', () => {
   const entries = ref([]) // { id, sourceName, sheets, sheetIndex, type, error }
   const history = ref([])
-    const datasetId = ref('')
+  const datasetId = ref('')
   const datasetVersion = ref(0)
+  const homeroomOptions = ref([])
+  const advisorMap = ref({})
+  const suggestions = ref([])
   const saving = ref(false)
   const saveError = ref('')
   let seq = 0
+  let savedAdvisors = '{}'
 
   async function addFiles(fileList) {
     // คัดลอกก่อน: FileList ของ input จะว่างเมื่อหน้า upload ล้างค่า input ระหว่างที่ยังอ่านไฟล์อยู่
@@ -75,9 +79,9 @@ export const useDatasetStore = defineStore('dataset', () => {
         const tb = tables.value[t.id]
         return { type: t.id, sourceName: tb.sourceName, sheet: tb.sheet, headers: tb.headers, rows: tb.rows }
       })
-      const res = await api.importDataset(files)
-      datasetId.value = res.datasetId
-      datasetVersion.value = res.version
+      const res = await api.importDataset(files, 'preview')
+      if (api.isMock) updateMetadata(res)
+      else await openSaved(res.datasetId)
     } catch (e) {
       saveError.value = e.message
     } finally {
@@ -95,16 +99,61 @@ export const useDatasetStore = defineStore('dataset', () => {
     { flush: 'sync' },
   )
 
+  function updateMetadata(data) {
+    datasetId.value = data.datasetId
+    datasetVersion.value = data.version
+    homeroomOptions.value = data.homeroomOptions ?? []
+    advisorMap.value = { ...data.decisions?.advisorMap }
+    suggestions.value = data.suggestions ?? []
+    savedAdvisors = JSON.stringify(advisorMap.value)
+  }
+
+  async function recoverVersion(error, id) {
+    if (error.code !== 'VERSION_CONFLICT' || error.status !== 409) return false
+    await openSaved(id)
+    return true
+  }
+
+  async function confirmSuggestions(suggestionIds) {
+    const id = datasetId.value
+    saving.value = true
+    saveError.value = ''
+    try {
+      await api.applySuggestions(id, { datasetVersion: datasetVersion.value, suggestionIds })
+      await openSaved(id)
+    } catch (error) {
+      try {
+        await recoverVersion(error, id)
+        saveError.value = error.message
+      } catch (reloadError) {
+        saveError.value = reloadError.message
+      }
+    } finally {
+      saving.value = false
+    }
+  }
+
+  async function saveAdvisors() {
+    const current = JSON.stringify(advisorMap.value)
+    if (current === savedAdvisors) return
+    const res = await api.saveDecisions(datasetId.value, {
+      datasetVersion: datasetVersion.value,
+      advisorMap: advisorMap.value,
+    })
+    datasetVersion.value = res.version
+    savedAdvisors = current
+  }
+
   // เปิดชุดข้อมูลที่บันทึกไว้ (server คืน tables เป็น array ของแถว)
   async function openSaved(id) {
     const data = await api.getDataset(id)
     entries.value = FILE_TYPES.map((t) => {
       const rows = data.tables?.[t.id] ?? []
-      const sheet = { name: t.id, headers: TABLE_COLUMNS[t.id], rows }
-      return { id: ++seq, sourceName: `${data.name} (${t.id})`, sheets: [sheet], sheetIndex: 0, type: t.id, error: '' }
+      const source = data.sources?.[t.id]
+      const sheet = { name: source?.sheet || t.id, headers: TABLE_COLUMNS[t.id], rows }
+      return { id: ++seq, sourceName: source?.sourceName || `${data.name || data.datasetId} (${t.id})`, sheets: [sheet], sheetIndex: 0, type: t.id, error: '' }
     })
-    datasetId.value = data.datasetId
-    datasetVersion.value = data.version
+    updateMetadata(data)
     saveError.value = ''
   }
 
@@ -113,5 +162,5 @@ export const useDatasetStore = defineStore('dataset', () => {
   )
   const ready = computed(() => missing.value.length === 0)
 
-   return { entries, addFiles, remove, missing, ready, tables, history, editCell, undo, datasetId, datasetVersion, saving, saveError, saveToServer, openSaved }
+  return { homeroomOptions, advisorMap, suggestions, confirmSuggestions, saveAdvisors, recoverVersion, entries, addFiles, remove, missing, ready, tables, history, editCell, undo, datasetId, datasetVersion, saving, saveError, saveToServer, openSaved }
 })

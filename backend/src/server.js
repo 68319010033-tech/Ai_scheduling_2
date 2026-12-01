@@ -2,7 +2,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
 import cookieParser from 'cookie-parser'
-import { config } from './config.js'
+import { config, BACKEND_ROOT } from './config.js'
 import { createStore } from './lib/store.js'
 import { AppError, sendError } from './lib/errors.js'
 import { requestIdMiddleware } from './middleware/requestId.js'
@@ -38,6 +38,16 @@ export async function createApp(
 
   app.use('/api', (_req, _res, next) => {
     next(new AppError(404, 'NOT_FOUND', 'ไม่พบเส้นทาง API ที่เรียกใช้งาน'))
+  })
+
+  const frontendDist = path.resolve(BACKEND_ROOT, '../frontend/dist')
+  app.use(express.static(frontendDist))
+  app.get('/{*page}', (req, res, next) => {
+    if (path.extname(req.path)) return next()
+    res.sendFile('index.html', { root: frontendDist }, (error) => {
+      if (error?.status === 404) return next()
+      if (error) next(error)
+    })
   })
 
   app.use((err, req, res, _next) => {

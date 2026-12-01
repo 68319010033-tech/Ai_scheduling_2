@@ -9,7 +9,7 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const mode = ref('login') // login | register | forgot
+const mode = ref(route.path === '/register' ? 'register' : route.path === '/forgot-password' ? 'forgot' : 'login')
 const notice = ref('')
 const form = reactive({ name: '', email: '', password: '' })
 const errors = reactive({ name: '', email: '', password: '' })
@@ -95,6 +95,7 @@ function loadGoogle() {
 onMounted(async () => {
   try {
     config.value = await getAuthConfig()
+    if ((isRegister.value && !config.value.selfRegister) || (isForgot.value && !config.value.passwordResetEnabled)) setMode('login')
   } catch {
     configError.value = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบแล้วรีเฟรชหน้า'
     return
@@ -140,6 +141,7 @@ const FIELD = 'mt-1 w-full rounded-lg border bg-white px-3 py-2.5 font-normal te
     <section class="flex items-center justify-center p-5">
       <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h1 class="text-2xl font-bold leading-snug text-[#064e3b]">{{ title }}</h1>
+        <p v-if="!config && !configError" role="status" class="mt-3 text-sm text-slate-600">กำลังเชื่อมต่อเซิร์ฟเวอร์ ครั้งแรกอาจใช้เวลาประมาณ 30 วินาที</p>
         <p v-if="configError" role="alert" class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-[#b91c1c]">{{ configError }}</p>
 
         <form class="mt-4 space-y-4" novalidate @submit.prevent="submit">
