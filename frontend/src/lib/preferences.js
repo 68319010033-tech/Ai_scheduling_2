@@ -103,6 +103,8 @@ const en = {
   "ยังไม่พร้อม": "Not ready",
   "ยังไม่สามารถไปขั้นตอนจัดตารางสอนได้": "Scheduling is unavailable",
   "ต้องนำเข้าไฟล์ให้ครบและแก้ข้อผิดพลาดทั้งหมดก่อน คำเตือนสามารถตรวจสอบและพิจารณาได้": "Upload all required files and fix all errors first. Review warnings before continuing.",
+  "ขั้นตอนถัดไป เลือกเงื่อนไขการจัดตารางสอน": "Next, choose your scheduling rules.",
+  "บันทึกชุดนี้ไว้ใช้ภายหลัง": "Save this dataset for later",
   "ข้อมูลผ่านการตรวจสอบแล้ว": "Data passed validation",
   "คุณสามารถตั้งชื่อเพื่อบันทึกชุดข้อมูล หรือไปจัดตารางสอนได้ทันที": "Name and save the dataset, or continue directly to scheduling.",
   "กำลังบันทึกข้อมูล…": "Saving data…",

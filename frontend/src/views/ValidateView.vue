@@ -519,41 +519,38 @@ function selectIssueFilter(value) {
         </button>
       </section>
 
-      <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p class="text-xs font-bold uppercase tracking-wider text-primary-700">Save & continue</p>
-            <h2 class="mt-1 text-lg font-bold text-slate-900">บันทึกชุดข้อมูลและดำเนินการต่อ</h2>
-            <p class="mt-1 text-sm text-slate-500">บันทึกชุดข้อมูลไว้ใช้ภายหลัง หรือไปยังขั้นตอนจัดตารางสอน</p>
+      <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex items-start gap-3">
+            <CircleCheck v-if="allReady" class="mt-1 size-5 shrink-0 text-primary-700" aria-hidden="true" />
+            <CircleAlert v-else class="mt-1 size-5 shrink-0 text-red-700" aria-hidden="true" />
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">
+                {{ allReady ? 'ข้อมูลผ่านการตรวจสอบแล้ว' : 'ยังไม่สามารถไปขั้นตอนจัดตารางสอนได้' }}
+              </h2>
+              <p class="mt-1 text-sm text-slate-600">
+                {{ allReady ? 'ขั้นตอนถัดไป เลือกเงื่อนไขการจัดตารางสอน' : 'ต้องนำเข้าไฟล์ให้ครบและแก้ข้อผิดพลาดทั้งหมดก่อน คำเตือนสามารถตรวจสอบและพิจารณาได้' }}
+              </p>
+            </div>
           </div>
-          <span class="rounded-full px-3 py-1.5 text-xs font-bold"
-            :class="allReady ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'">
-            {{ allReady ? 'พร้อมดำเนินการ' : 'ยังไม่พร้อม' }}
-          </span>
-        </div>
-
-        <div v-if="!allReady" class="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
-          <p class="font-semibold text-slate-800">ยังไม่สามารถไปขั้นตอนจัดตารางสอนได้</p>
-          <p class="mt-1">ต้องนำเข้าไฟล์ให้ครบและแก้ข้อผิดพลาดทั้งหมดก่อน คำเตือนสามารถตรวจสอบและพิจารณาได้</p>
-        </div>
-
-        <div v-else class="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
-          <p class="text-sm font-semibold text-emerald-900">ข้อมูลผ่านการตรวจสอบแล้ว</p>
-          <p class="mt-1 text-sm text-emerald-800">คุณสามารถตั้งชื่อเพื่อบันทึกชุดข้อมูล หรือไปจัดตารางสอนได้ทันที</p>
-          <div class="mt-4">
-            <SaveName label="ชื่อชุดข้อมูล" :save="saveNamed" :current-id="store.datasetId" />
-          </div>
-          <button type="button" class="mt-4 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+          <button v-if="allReady" type="button" class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary-700 px-5 py-3 text-sm font-bold text-white hover:bg-primary-800 disabled:opacity-50"
             :disabled="store.saving" @click="proceed">
             {{ store.saving ? 'กำลังบันทึกข้อมูล…' : 'ยืนยันและไปจัดตารางสอน' }}
             <ArrowRight class="size-4" aria-hidden="true" />
           </button>
         </div>
 
-        <div v-if="!isMock" class="mt-5 border-t border-slate-100 pt-5">
-          <SavedList title="ชุดข้อมูลที่บันทึกไว้" :load="loadSaved" :open="openSaved"
-            :remove="deleteDataset" :refresh-key="refreshKey" />
-        </div>
+        <details v-if="allReady" class="mt-4 border-t border-slate-200 pt-1">
+          <summary class="w-fit cursor-pointer rounded py-3 text-sm font-semibold text-primary-700">
+            บันทึกชุดนี้ไว้ใช้ภายหลัง
+          </summary>
+          <div class="max-w-xl pb-2">
+            <SaveName label="ชื่อชุดข้อมูล" :save="saveNamed" :current-id="store.datasetId" />
+          </div>
+        </details>
+        <SavedList v-if="!isMock" class="mt-2 max-w-2xl border-t border-slate-200 pt-4"
+          title="ชุดข้อมูลที่บันทึกไว้" :load="loadSaved" :open="openSaved"
+          :remove="deleteDataset" :refresh-key="refreshKey" />
       </section>
     </template>
   </main>
