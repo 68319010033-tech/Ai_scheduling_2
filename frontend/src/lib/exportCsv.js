@@ -59,11 +59,16 @@ const META = {
   NOTREG: ['error', 'C03', 'กลุ่มเรียนวิชาที่ไม่ได้ลงทะเบียน'],
   NOTEACH: ['error', 'C08', 'ครูสอนวิชาที่ไม่อยู่ในตาราง teach'],
   COUNT: ['error', 'C01', 'จำนวนคาบไม่เท่ากับ ทฤษฎี + ปฏิบัติ'],
-  NOROOM: ['warn', 'ห้อง', 'แถวที่ไม่มี room_id (ปกติมีเฉพาะโฮมรูม/กิจกรรม)'],
+  NOROOM: ['error', 'ห้อง', 'วิชาที่ต้องใช้ห้องแต่ไม่มีรหัสห้อง'],
   NOREF: ['warn', 'อ้างอิง', 'ไม่มีข้อมูลนำเข้าให้เทียบ จึงข้ามการตรวจ ID'],
 }
 
-export function checkOutput(text, tables = {}) {
+export function checkOutput(text, tables = {}, scheduleRows = []) {
+  const rowKey = (values) => JSON.stringify(values.map(clean))
+  const roomless = new Map(
+    scheduleRows.filter((row) => !clean(row.room_id) && ['homeroom', 'activity'].includes(row.kind))
+      .map((row) => [rowKey(OUTPUT_HEADER.map((key) => row[key])), row.kind]),
+  )
   const found = {}
   const hit = (code, msg) => (found[code] ||= []).push(msg)
 
@@ -126,12 +131,14 @@ export function checkOutput(text, tables = {}) {
     const [G, S, SUB, TEA, R] = cells.map((c) => c.trim())
     const where = `บรรทัด ${line}: ${G} คาบ ${S}`
     if (!G || !S || !SUB || !TEA) return hit('BLANK', `บรรทัด ${line}`)
-    if (!R) hit('NOROOM', `${where} (${SUB})`)
+    const eventKind = roomless.get(rowKey([G, S, SUB, TEA, R]))
+    const homeroom = eventKind === 'homeroom' && SUB === 'HOMEROOM'
+    if (!R && !homeroom && eventKind !== 'activity') hit('NOROOM', `${where} (${SUB})`)
 
     const unknown = (set, v, label) => set.size && v && !set.has(v) && hit('UNKNOWN', `บรรทัด ${line}: ${label} ${v}`)
     unknown(groups, G, 'group_id')
     unknown(slotInfo.size ? new Set(slotInfo.keys()) : new Set(), S, 'timeslot_id')
-    unknown(subjects, SUB, 'subject_id')
+    if (!homeroom) unknown(subjects, SUB, 'subject_id')
     unknown(teachers, TEA, 'teacher_id')
     unknown(rooms, R, 'room_id')
 
@@ -163,8 +170,8 @@ export function checkOutput(text, tables = {}) {
       const dk = `${G}|${info.day}`
       dayLoad.set(dk, (dayLoad.get(dk) || 0) + 1)
     }
-    if (regPairs.size && !regPairs.has(`${G}|${SUB}`)) hit('NOTREG', `${G} ไม่ได้ลงทะเบียน ${SUB}`)
-    if (teachPairs.size && !teachPairs.has(`${TEA}|${SUB}`)) hit('NOTEACH', `${TEA} ไม่ได้สอน ${SUB}`)
+    if (!homeroom && regPairs.size && !regPairs.has(`${G}|${SUB}`)) hit('NOTREG', `${G} ไม่ได้ลงทะเบียน ${SUB}`)
+    if (!homeroom && teachPairs.size && !teachPairs.has(`${TEA}|${SUB}`)) hit('NOTEACH', `${TEA} ไม่ได้สอน ${SUB}`)
     taken.set(`${G}|${SUB}`, (taken.get(`${G}|${SUB}`) || 0) + 1)
   })
 

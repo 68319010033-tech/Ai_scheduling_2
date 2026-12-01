@@ -72,7 +72,7 @@ async function loadCsv() {
 }
 onMounted(loadCsv)
 
-const report = computed(() => (csvText.value ? checkOutput(csvText.value, tables.value) : null))
+const report = computed(() => (csvText.value ? checkOutput(csvText.value, tables.value, scheduleRows.value) : null))
 const canDownload = computed(() => !!report.value?.headerOk && report.value.errorCount === 0)
 const canWorkbook = computed(() => scheduleRows.value.length > 0 && (tables.value.timeslot?.length ?? 0) > 0)
 
