@@ -19,8 +19,6 @@
 .sheet thead th { background: #e5e5e5; font-weight: 700; }
 .sheet th small { display: block; font-weight: 400; font-size: 0.8em; }
 .sheet .tt-sum { margin-bottom: 3mm; }
-.sheet .tt-sum td.tl { text-align: left; }
-.sheet .tt-sum col.c-code { width: 24%; }
 .sheet .tt-grid td { height: var(--rh); }
 .sheet .tt-grid th:first-child { width: 14mm; }
 .sheet .tt-lunch { background: #d4d4d4; }

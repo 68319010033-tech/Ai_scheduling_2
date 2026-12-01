@@ -68,7 +68,7 @@ function dayRow(m, d) {
     const b = blocks.find((x) => x.start === p)
     if (b) {
       const span = m.periods.filter((q) => q >= b.start && q <= b.end).length
-      out.push({ kind: 'block', span, lines: cellLines(b.cell, teachers.value, m.kind) })
+      out.push({ kind: 'block', span, lines: cellLines(b.cell, teachers.value, m.kind, { includeSubjectName: false }) })
       i += span
     } else {
       out.push({ kind: p === LUNCH_PERIOD ? 'lunch' : 'empty', span: 1 })
@@ -190,13 +190,12 @@ const chip = (on) =>
                 <article v-for="m in sheets" :key="m.kind + m.id" :class="['sheet', layout === 'portrait' ? 'port' : 'land']">
                   <h2>ตารางเรียน{{ KIND_LABEL[m.kind] }} {{ m.name || m.id }}<template v-if="m.kind !== 'room' && m.name"> ({{ m.id }})</template></h2>
                   <table class="tt-sum">
-                    <colgroup><col class="c-code" /><col /><col style="width: 9%" /><col style="width: 9%" /><col style="width: 10%" /><col style="width: 10%" /></colgroup>
                     <thead>
-                      <tr><th>รหัสวิชา</th><th>ชื่อวิชา</th><th>ทฤษฎี</th><th>ปฏิบัติ</th><th>หน่วยกิต</th><th>รวมคาบ</th></tr>
+                      <tr><th>รหัสวิชา</th><th>ทฤษฎี</th><th>ปฏิบัติ</th><th>หน่วยกิต</th><th>รวมคาบ</th></tr>
                     </thead>
                     <tbody>
                       <tr v-for="s in m.subjects" :key="s.id">
-                        <td>{{ s.id }}</td><td class="tl">{{ s.name }}</td><td>{{ s.theory }}</td><td>{{ s.practice }}</td><td>{{ s.credit }}</td><td>{{ s.total }}</td>
+                        <td>{{ s.id }}</td><td>{{ s.theory }}</td><td>{{ s.practice }}</td><td>{{ s.credit }}</td><td>{{ s.total }}</td>
                       </tr>
                     </tbody>
                   </table>

@@ -125,11 +125,11 @@ export function buildModels(rows, tables = {}, kind = 'group') {
   return { models, teachers, warnings }
 }
 
-export function cellLines(c, teachers, kind = 'group') {
+export function cellLines(c, teachers, kind = 'group', { includeSubjectName = true } = {}) {
   const teacher = teachers.get(c.teacher_id) || c.teacher_id
   const room = c.room_id ? `[${c.room_name || c.room_id}]` : '[ไม่ใช้ห้อง]'
   const groups = `กลุ่ม ${c.groups.join(', ')}`
-  const subject = c.subject_name ? [c.subject_id, c.subject_name] : [c.subject_id]
+  const subject = includeSubjectName && c.subject_name ? [c.subject_id, c.subject_name] : [c.subject_id]
   if (kind === 'teacher') return [...subject, groups, room]
   if (kind === 'room') return [...subject, teacher, groups]
   const lines = [...subject, teacher, room]
