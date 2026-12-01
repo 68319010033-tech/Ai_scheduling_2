@@ -1,9 +1,10 @@
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowRight, BookOpen, CalendarDays, Eye, EyeOff, GraduationCap } from '@lucide/vue'
 import { forgotPassword, getAuthConfig } from '../lib/api'
 import { useAuthStore } from '../stores/auth'
+import { locale, theme } from '../lib/preferences'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -19,6 +20,7 @@ const error = ref('')
 const config = ref(null)
 const configError = ref('')
 const googleBox = ref(null)
+let googleIdentity
 const isRegister = computed(() => mode.value === 'register')
 const isForgot = computed(() => mode.value === 'forgot')
 const title = computed(() => ({ login: 'เข้าสู่ระบบ', register: 'สมัครสมาชิก', forgot: 'ลืมรหัสผ่าน' })[mode.value])
@@ -82,7 +84,7 @@ function loadGoogle() {
   if (window.google?.accounts?.id) return Promise.resolve()
   return new Promise((resolve, reject) => {
     const s = document.createElement('script')
-    s.src = 'https://accounts.google.com/gsi/client?hl=th'
+    s.src = 'https://accounts.google.com/gsi/client'
     s.onload = resolve
     s.onerror = () => {
       s.remove()
@@ -91,6 +93,20 @@ function loadGoogle() {
     document.head.appendChild(s)
   })
 }
+
+function renderGoogleButton() {
+  const container = googleBox.value
+  if (!googleIdentity || !container || isForgot.value) return
+  container.replaceChildren()
+  googleIdentity.renderButton(container, {
+    theme: theme.value === 'dark' ? 'filled_black' : 'outline',
+    locale: locale.value,
+    size: 'large',
+    width: Math.min(320, Math.floor(container.getBoundingClientRect().width) || 280),
+  })
+}
+
+watch([theme, locale, isForgot], renderGoogleButton, { flush: 'post' })
 
 onMounted(async () => {
   try {
@@ -105,11 +121,12 @@ onMounted(async () => {
     await loadGoogle()
     await nextTick()
     if (!googleBox.value) return
-    window.google.accounts.id.initialize({
+    googleIdentity = window.google.accounts.id
+    googleIdentity.initialize({
       client_id: config.value.googleClientId,
       callback: ({ credential }) => run(() => auth.google(credential)),
     })
-    window.google.accounts.id.renderButton(googleBox.value, { theme: 'outline', size: 'large', width: Math.min(320, Math.floor(googleBox.value.getBoundingClientRect().width) || 280) })
+    renderGoogleButton()
   } catch (e) {
     configError.value = e.message
   }
@@ -219,7 +236,7 @@ const FIELD = 'mt-1 w-full min-h-12 rounded-xl border bg-[#fbfdfc] px-3 py-2.5 f
           </div>
 
           <div v-if="mode === 'login' && config?.passwordResetEnabled" class="text-right text-sm">
-            <button type="button" class="font-semibold text-[#047857] underline" @click="setMode('forgot')">ลืมรหัสผ่าน?</button>
+            <button type="button" class="font-semibold text-primary-700 underline underline-offset-4" @click="setMode('forgot')">ลืมรหัสผ่าน?</button>
           </div>
 
           <p v-if="notice" role="status" class="rounded-lg bg-green-50 px-3 py-2 text-[#064e3b]">{{ notice }}</p>
@@ -231,14 +248,14 @@ const FIELD = 'mt-1 w-full min-h-12 rounded-xl border bg-[#fbfdfc] px-3 py-2.5 f
           </button>
         </form>
 
-        <div v-if="config?.googleEnabled" v-show="!isForgot" ref="googleBox" class="mt-4 flex justify-center"></div>
+        <div v-if="config?.googleEnabled" v-show="!isForgot" ref="googleBox" data-no-translate class="mt-4 flex justify-center"></div>
 
         <p v-if="isForgot" class="mt-4 text-center text-sm">
-          <button type="button" class="font-semibold text-[#047857] underline" @click="setMode('login')">กลับไปเข้าสู่ระบบ</button>
+          <button type="button" class="font-semibold text-primary-700 underline underline-offset-4" @click="setMode('login')">กลับไปเข้าสู่ระบบ</button>
         </p>
         <p v-else-if="isRegister || config?.selfRegister" class="mt-4 text-center text-sm">
           {{ isRegister ? 'มีบัญชีแล้ว?' : 'ยังไม่มีบัญชี?' }}
-          <button type="button" class="font-semibold text-[#047857] underline" @click="setMode(isRegister ? 'login' : 'register')">
+          <button type="button" class="font-semibold text-primary-700 underline underline-offset-4" @click="setMode(isRegister ? 'login' : 'register')">
             {{ isRegister ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก' }}
           </button>
         </p>
