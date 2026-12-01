@@ -1,7 +1,7 @@
 import { clean, dayIndex } from './exportCsv'
+import { TIMETABLE_PERIODS } from './timetable'
 
 // view model กลางของตารางเรียน: ใช้ร่วมกันระหว่าง Excel (exportWorkbook.js) และพิมพ์/PDF (PrintView.vue)
-const HIDE_FROM = 11 // คาบที่ >= 11 จะซ่อนเมื่อเกินคาบสุดท้ายที่ใช้ (คงเลขคาบเดิม)
 
 export const KIND_LABEL = { group: 'กลุ่ม', teacher: 'ครู', room: 'ห้อง' }
 const META = {
@@ -73,9 +73,7 @@ export function buildModels(rows, tables = {}, kind = 'group') {
   const models = order.map((id) => {
     const cells = byEntity.get(id)
     const used = new Set([...cells.keys()].map((k) => Number(k.split('|')[1])))
-    // คาบ 11-12 ซ่อนเฉพาะที่อยู่ท้ายตารางและไม่ได้ใช้ (ถ้าใช้คาบ 12 จะแสดงคาบ 11 เป็นคอลัมน์ว่างคั่น ไม่ให้เลขข้าม)
-    const lastUsed = Math.max(...used)
-    const periods = [...periodTime.keys()].sort((a, b) => a - b).filter((p) => p < HIDE_FROM || p <= lastUsed)
+    const periods = TIMETABLE_PERIODS
     const days = [...allDays]
       .sort((a, b) => a - b)
       .filter((d) => d <= 4 || [...cells.keys()].some((k) => k.startsWith(`${d}|`)))

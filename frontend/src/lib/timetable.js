@@ -85,11 +85,7 @@ export function buildBlocks(cells) {
   return blocks
 }
 
-// แสดงคาบ 1-10 เสมอ ส่วน 11 และ 12 แสดงเฉพาะคาบที่มีเรียนจริง (เลขคาบเดิมไม่เปลี่ยน)
-export function visiblePeriods(cells) {
-  const used = new Set(cells.map((c) => c.period))
-  return Array.from({ length: 12 }, (_, i) => i + 1).filter((p) => p <= 10 || used.has(p))
-}
+export const TIMETABLE_PERIODS = Object.freeze(Array.from({ length: 12 }, (_, index) => index + 1))
 
 export function periodTimes(masters) {
   const out = {}

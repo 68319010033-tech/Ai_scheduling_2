@@ -19,7 +19,7 @@ import { toPng } from 'html-to-image'
 import { isMock, listSchedules, saveSchedule } from '../lib/api'
 import SavedList from '../components/SavedList.vue'
 import SaveName from '../components/SaveName.vue'
-import { DAY_TH, LUNCH, buildBlocks, cellsFor, periodTimes, subjectColors, visiblePeriods } from '../lib/timetable'
+import { DAY_TH, LUNCH, buildBlocks, cellsFor, periodTimes, subjectColors, TIMETABLE_PERIODS } from '../lib/timetable'
 import { useJobStore } from '../stores/job'
 import { useScheduleStore } from '../stores/schedule'
 
@@ -74,7 +74,7 @@ watch(
 )
 
 const viewCells = computed(() => cellsFor(sch.cells, kind.value, entityId.value))
-const periods = computed(() => visiblePeriods(viewCells.value))
+const periods = TIMETABLE_PERIODS
 const blocks = computed(() => buildBlocks(viewCells.value))
 const times = computed(() => (sch.masters ? periodTimes(sch.masters) : {}))
 const colors = computed(() => subjectColors(sch.rows))
@@ -107,7 +107,7 @@ const analyticsCards = computed(() => {
 const currentKind = computed(() => KINDS.find((x) => x.id === kind.value))
 
 const hhmm = (t) => String(t ?? '').slice(0, 5)
-const col = (p) => periods.value.indexOf(p) + 2
+const col = (p) => periods.indexOf(p) + 2
 
 function blockStyle(b) {
   const pos = { gridRow: b.day + 2, gridColumn: `${col(b.startPeriod)} / span ${b.span}` }
@@ -357,7 +357,7 @@ async function downloadImage() {
                 <template v-else>
                   <span>คาบ {{ p }}</span>
                   <span class="mt-0.5 font-normal text-slate-500" :class="mode === 'formal' ? '!text-black' : ''">
-                    {{ hhmm(times[p]?.start) }}–{{ hhmm(times[p]?.end) }}
+                    {{ [hhmm(times[p]?.start), hhmm(times[p]?.end)].filter(Boolean).join('–') }}
                   </span>
                 </template>
               </div>

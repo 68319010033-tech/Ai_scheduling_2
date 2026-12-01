@@ -35,6 +35,12 @@ const selectedSuggestions = ref([])
 const pendingSuggestions = computed(() =>
   store.datasetId ? store.suggestions.filter((item) => item.status === 'pending') : [],
 )
+const allSuggestionsSelected = computed(() =>
+  pendingSuggestions.value.length > 0 && pendingSuggestions.value.every((item) => selectedSuggestions.value.includes(item.id)),
+)
+function toggleAllSuggestions(event) {
+  selectedSuggestions.value = event.target.checked ? pendingSuggestions.value.map((item) => item.id) : []
+}
 watch(() => [store.datasetId, store.datasetVersion], () => { selectedSuggestions.value = [] })
 
 async function applySelected() {
@@ -291,7 +297,13 @@ function selectIssueFilter(value) {
           </div>
           <span class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-sky-800">ต้องยืนยันเอง</span>
         </div>
-        <ul class="mt-4 max-h-80 space-y-2 overflow-y-auto">
+        <label class="mt-4 inline-flex min-h-10 cursor-pointer items-center gap-3 text-sm font-semibold text-slate-700">
+          <input type="checkbox" class="size-4 accent-primary-700" :checked="allSuggestionsSelected"
+            :indeterminate="selectedSuggestions.length > 0 && !allSuggestionsSelected"
+            :disabled="store.saving" @change="toggleAllSuggestions" />
+          <span>เลือกทั้งหมด</span>
+        </label>
+        <ul class="mt-1 max-h-80 space-y-2 overflow-y-auto">
           <li v-for="item in pendingSuggestions" :key="item.id" class="rounded-xl border border-sky-100 bg-white p-3">
             <label class="flex cursor-pointer items-start gap-3">
               <input v-model="selectedSuggestions" type="checkbox" :value="item.id" :disabled="store.saving" class="mt-1 size-4 accent-primary-700" />
