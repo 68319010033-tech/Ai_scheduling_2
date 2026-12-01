@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+backend/.venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Environment & secrets
+.env
+backend/.env
+*.pem
+*service-account*.json
+*serviceKey*.json
+serviceKey.json
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
