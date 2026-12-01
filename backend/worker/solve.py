@@ -204,6 +204,7 @@ def _solve_single_pass(
                 reg_by_subject[sid].append(gid)
 
     shared_config = decisions.get("shared") or {} if rule_shared_groups else {}
+    has_explicit_shared = any(bool(v) for v in shared_config.values()) if isinstance(shared_config, dict) else False
     events = []
     event_counter = 0
 
@@ -218,11 +219,39 @@ def _solve_single_pass(
         assigned_groups = set()
         group_clusters = []
 
-        for cluster in shared_config.get(sid) or []:
+        raw_clusters = shared_config.get(sid) if isinstance(shared_config, dict) else None
+        normalized_clusters = []
+        if isinstance(raw_clusters, list) and raw_clusters:
+            # Support both 2D [["G1","G2"]] and 1D ["G1","G2"] formats
+            if all(isinstance(x, str) for x in raw_clusters):
+                normalized_clusters = [raw_clusters]
+            else:
+                for item in raw_clusters:
+                    if isinstance(item, list):
+                        normalized_clusters.append(item)
+                    elif isinstance(item, dict) and isinstance(item.get("groups"), list):
+                        normalized_clusters.append(item["groups"])
+
+        for cluster in normalized_clusters:
             valid_cluster = [str(g) for g in cluster if str(g) in reg_groups and str(g) not in assigned_groups]
             if len(valid_cluster) >= 2:
                 group_clusters.append(valid_cluster)
                 assigned_groups.update(valid_cluster)
+
+        # If class.shared_groups is ON but no explicit clusters were submitted, auto-pair
+        # multi-group subjects where eligible teachers < groups (or activity subjects)
+        if rule_shared_groups and not has_explicit_shared and len(reg_groups) >= 2:
+            elig_count = len(eligible_by_subject.get(sid, []))
+            if elig_count < len(reg_groups) or is_activity_subject(subj):
+                # Pair into groups of 2-3 (e.g. 2->[2], 3->[3], 4->[2,2])
+                if len(reg_groups) <= 3:
+                    group_clusters.append(list(reg_groups))
+                    assigned_groups.update(reg_groups)
+                else:
+                    for i in range(0, len(reg_groups), 2):
+                        chunk = reg_groups[i : i + 2]
+                        group_clusters.append(chunk)
+                        assigned_groups.update(chunk)
 
         for g in reg_groups:
             if g not in assigned_groups:
