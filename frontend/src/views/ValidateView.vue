@@ -5,13 +5,22 @@ import { TriangleAlert, CircleAlert, CircleCheck, Undo2, Search } from '@lucide/
 import { FILE_TYPES } from '../lib/fileTypes'
 import { validateTables } from '../lib/validate'
 import { useDatasetStore } from '../stores/dataset'
+import SaveName from '../components/SaveName.vue'
+import { saveDataset } from '../lib/api'
 
 const PAGE_SIZE = 100
 const store = useDatasetStore()
 const router = useRouter()
 async function proceed() {
-    await store.saveToServer()
+    if (!store.datasetId) await store.saveToServer()
     if (store.datasetId) router.push('/generate')
+}
+async function saveNamed(name) {
+    if (!store.datasetId) await store.saveToServer()
+    const id = store.datasetId
+    if (!id) throw new Error(store.saveError || 'ส่งข้อมูลไม่สำเร็จ')
+    await saveDataset(id, name)
+    return id
 }
 const activeType = ref(FILE_TYPES[0].id)
 const search = ref('')
@@ -132,6 +141,7 @@ const cellClass = (i, h) => {
                     <button class="ml-auto rounded-lg bg-primary-700 px-4 py-2 font-semibold text-white hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-40" :disabled="store.saving" @click="proceed">
                          {{ store.saving ? 'กำลังส่งข้อมูล…' : 'ยืนยันและไปจัดตารางสอน' }}
                     </button>
+                    <SaveName label="ชื่อชุดข้อมูล" :save="saveNamed" :current-id="store.datasetId" />
                     <p v-if="store.saveError" role="alert" class="w-full text-red-700">{{ store.saveError }}</p>
                 </div>
             </section>

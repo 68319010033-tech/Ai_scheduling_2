@@ -2,7 +2,8 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { Download } from '@lucide/vue'
 import { toPng } from 'html-to-image'
-import { isMock } from '../lib/api'
+import { isMock, saveSchedule } from '../lib/api'
+import SaveName from '../components/SaveName.vue'
 import { DAY_TH, LUNCH, buildBlocks, cellsFor, periodTimes, subjectColors, visiblePeriods } from '../lib/timetable'
 import { useJobStore } from '../stores/job'
 import { useScheduleStore } from '../stores/schedule'
@@ -90,6 +91,11 @@ function onDialogClick(e) {
   if (e.target === dlg.value) dlg.value.close()
 }
 
+async function saveNamed(name) {
+  await saveSchedule(scheduleId, name)
+  return scheduleId
+}
+
 async function downloadImage() {
   imageError.value = ''
   try {
@@ -149,6 +155,9 @@ async function downloadImage() {
           </button>
         </div>
         <p v-if="imageError" role="alert" class="mt-2 text-red-700">{{ imageError }}</p>
+        <div v-if="sch.masters" class="mt-4 border-t border-slate-100 pt-4">
+          <SaveName label="ชื่อตารางสอน" :save="saveNamed" :current-id="scheduleId" />
+        </div>
       </section>
 
       <section v-if="sch.masters && entityId" class="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

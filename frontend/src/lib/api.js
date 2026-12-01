@@ -2,13 +2,28 @@ import * as mock from './mockApi'
 
 export const isMock = import.meta.env.VITE_USE_MOCK === 'true'
 
-async function request(method, path, body, headers = {}) {
+let refreshing = null // คำขอ refresh ที่ค้างอยู่ ใช้ร่วมกันทุกคำขอ
+const NO_REFRESH = ['/auth/login', '/auth/register', '/auth/google', '/auth/refresh', '/auth/logout']
+
+function refreshSession() {
+  refreshing ||= fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' })
+    .then((r) => r.ok)
+    .catch(() => false)
+    .finally(() => (refreshing = null))
+  return refreshing
+}
+
+async function request(method, path, body, headers = {}, retried = false) {
   const res = await fetch(`/api${path}`, {
     method,
     credentials: 'same-origin',
     headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
     body: body ? JSON.stringify(body) : undefined,
   })
+  if (res.status === 401 && !NO_REFRESH.includes(path)) {
+    if (!retried && (await refreshSession())) return request(method, path, body, headers, true)
+    window.dispatchEvent(new Event('auth:expired'))
+  }
   const data = await res.json().catch(() => null)
   if (!res.ok) {
     const err = new Error(data?.error?.message || `คำขอล้มเหลว (HTTP ${res.status})`)
@@ -20,6 +35,14 @@ async function request(method, path, body, headers = {}) {
   return data
 }
 
+// บัญชีผู้ใช้
+export const getAuthConfig = () => request('GET', '/auth/config')
+export const getMe = () => request('GET', '/auth/me')
+export const login = (body) => request('POST', '/auth/login', body)
+export const register = (body) => request('POST', '/auth/register', body)
+export const googleLogin = (credential) => request('POST', '/auth/google', { credential })
+export const logout = () => request('POST', '/auth/logout')
+
 export const importDataset = (files) =>
   isMock ? mock.importDataset(files) : request('POST', '/datasets/import', { files })
 
@@ -30,3 +53,15 @@ export const getSolveJob = (id) => (isMock ? mock.getSolveJob(id) : request('GET
 
 export const cancelSolveJob = (id) => (isMock ? mock.cancelSolveJob(id) : request('POST', `/solve-jobs/${id}/cancel`))
 export const getSchedule = (id) => (isMock ? mock.getSchedule(id) : request('GET', `/schedules/${id}`))
+
+// บันทึก / เปิดซ้ำ (ใช้กับ backend จริงเท่านั้น)
+const real = (method, path, body) =>
+  isMock ? Promise.reject(new Error('โหมดจำลองยังไม่รองรับการบันทึก')) : request(method, path, body)
+
+export const saveDataset = (id, name) => real('POST', `/datasets/${id}/save`, { name })
+export const listDatasets = () => real('GET', '/datasets')
+export const getDataset = (id) => real('GET', `/datasets/${id}`)
+export const deleteDataset = (id) => real('DELETE', `/datasets/${id}`)
+
+export const saveSchedule = (id, name) => real('POST', `/schedules/${id}/save`, { name })
+export const listSchedules = () => real('GET', '/schedules')

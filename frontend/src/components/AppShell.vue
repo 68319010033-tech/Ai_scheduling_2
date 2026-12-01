@@ -1,7 +1,8 @@
 ﻿<script setup>
 import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { House, Upload, ClipboardCheck, Cpu, CalendarDays, Download, Menu, X } from '@lucide/vue'
+import { useAuthStore } from '../stores/auth'
+import { House, Upload, ClipboardCheck, Cpu, CalendarDays, Download, Menu, X, LogOut } from '@lucide/vue'
 
 const items = [
   { to: '/', label: 'หน้าหลัก', icon: House },
@@ -15,6 +16,20 @@ const items = [
 const route = useRoute()
 const open = ref(false)
 const trigger = ref(null)
+
+const auth = useAuthStore()
+const leaving = ref(false)
+const logoutError = ref('')
+async function logout() {
+  leaving.value = true
+  logoutError.value = ''
+  try {
+    await auth.logout()
+  } catch (e) {
+    logoutError.value = `ออกจากระบบไม่สำเร็จ: ${e.message}`
+    leaving.value = false
+  }
+}
 
 function closeDrawer() {
   open.value = false
@@ -56,8 +71,16 @@ watch(() => route.path, () => { open.value = false })
         </a>
       </RouterLink>
     </nav>
-    <div class="border-t border-slate-200 p-3 text-sm text-slate-500">
-      <span class="whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover:opacity-100">บัญชีผู้ใช้</span>
+    <div v-if="auth.user" class="border-t border-slate-200 p-3 text-sm">
+      <p class="truncate px-3 pb-1 text-slate-500 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">
+        {{ auth.user.name || auth.user.email }}
+      </p>
+      <button type="button" aria-label="ออกจากระบบ" :disabled="leaving" @click="logout"
+        class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-slate-700 hover:bg-primary-50 disabled:opacity-40">
+        <LogOut class="size-5 shrink-0" />
+        <span class="whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">ออกจากระบบ</span>
+      </button>
+      <p v-if="logoutError" role="alert" class="px-3 text-red-700 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">{{ logoutError }}</p>
     </div>
   </aside>
 
@@ -87,6 +110,14 @@ watch(() => route.path, () => { open.value = false })
           </a>
         </RouterLink>
       </nav>
+      <div v-if="auth.user" class="mt-4 border-t border-slate-200 pt-3">
+        <p class="truncate px-3 pb-1 text-sm text-slate-500">{{ auth.user.name || auth.user.email }}</p>
+        <button type="button" :disabled="leaving" @click="logout"
+          class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-slate-700 hover:bg-primary-50 disabled:opacity-40">
+          <LogOut class="size-5" />ออกจากระบบ
+        </button>
+        <p v-if="logoutError" role="alert" class="px-3 text-sm text-red-700">{{ logoutError }}</p>
+      </div>
     </div>
   </div>
 
