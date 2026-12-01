@@ -135,14 +135,16 @@ def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
     for day in day_order:
         slots_by_day[day].sort(key=lambda x: x["period"])
         d_idx = day_to_idx[day]
-        for s in slots_by_day[day]:
-            coord = d_idx * DAY_STRIDE + s["period"]
+        for pos, s in enumerate(slots_by_day[day]):
+            coord = d_idx * DAY_STRIDE + pos
+            s["pos"] = pos
             s["coord"] = coord
             coord_to_slot[coord] = s
             if is_tuesday(day) and s["period"] == 8:
                 tue_p8_coords.append(coord)
 
-    # Precompute valid start coordinates per (length, wed_8_9_only)
+    # Precompute valid start coordinates per (length, wed_8_9_only).
+    # Blocks may bridge cleanly across the Period 5 lunch break (P4 -> P6) with the same teacher & room.
     def build_valid_starts(length: int, wed_8_9_only: bool = False) -> list[int]:
         starts = []
         for day in day_order:
@@ -151,8 +153,12 @@ def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
             day_slots = slots_by_day[day]
             for i in range(len(day_slots) - length + 1):
                 chunk = day_slots[i : i + length]
-                # Strictly consecutive periods (automatically never crosses period 5 lunch)
-                if all(chunk[k]["period"] == chunk[0]["period"] + k for k in range(length)):
+                contiguous_or_lunch = all(
+                    (chunk[k]["period"] == chunk[k - 1]["period"] + 1)
+                    or (chunk[k - 1]["period"] == 4 and chunk[k]["period"] == 6)
+                    for k in range(1, length)
+                )
+                if contiguous_or_lunch:
                     if wed_8_9_only:
                         if not all(c["period"] in (8, 9) for c in chunk):
                             continue
@@ -391,19 +397,47 @@ def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
             model.AddExactlyOne(day_bools)
 
         # Soft preference: pack classes into earlier empty slots first (P1-10),
-        # strongly penalize Period 11, and heavily penalize Period 12.
-        end_period_expr = s_var - day_expr * DAY_STRIDE + (length - 1)
-        objective_terms.append(-end_period_expr)
+        # strongly penalize Period 11, heavily penalize Period 12, and slightly prefer unbroken blocks.
+        end_pos_expr = s_var - day_expr * DAY_STRIDE + (length - 1)
+        objective_terms.append(-end_pos_expr)
 
-        max_possible_end = max((c % DAY_STRIDE) + length - 1 for c in valid_starts)
-        if max_possible_end >= 11:
+        # Determine the highest actual period reachable by this block
+        end_periods = [coord_to_slot[c + length - 1]["period"] for c in valid_starts]
+        max_possible_end_p = max(end_periods)
+        if max_possible_end_p >= 11:
+            p10_max_pos = max(
+                (coord_to_slot[c + length - 1]["pos"] for c in valid_starts if coord_to_slot[c + length - 1]["period"] <= 10),
+                default=-1,
+            )
             p11_used = model.NewBoolVar(f"p11_{b_idx}")
-            model.Add(end_period_expr <= 10).OnlyEnforceIf(p11_used.Not())
+            model.Add(end_pos_expr <= p10_max_pos).OnlyEnforceIf(p11_used.Not())
             objective_terms.append(-20 * p11_used)
-            if max_possible_end >= 12:
+            if max_possible_end_p >= 12:
+                p11_max_pos = max(
+                    (coord_to_slot[c + length - 1]["pos"] for c in valid_starts if coord_to_slot[c + length - 1]["period"] <= 11),
+                    default=-1,
+                )
                 p12_used = model.NewBoolVar(f"p12_{b_idx}")
-                model.Add(end_period_expr <= 11).OnlyEnforceIf(p12_used.Not())
+                model.Add(end_pos_expr <= p11_max_pos).OnlyEnforceIf(p12_used.Not())
                 objective_terms.append(-80 * p12_used)
+
+        # Slight penalty (-2) when a block bridges across lunch (P4 -> P6) so CP-SAT prefers unbroken blocks unless needed
+        lunch_bridge_starts = [
+            c for c in valid_starts
+            if coord_to_slot[c]["period"] <= 4 and coord_to_slot[c + length - 1]["period"] >= 6
+        ]
+        if lunch_bridge_starts and len(lunch_bridge_starts) < len(valid_starts):
+            crosses_lunch = model.NewBoolVar(f"xl_{b_idx}")
+            start_pos_expr = s_var - day_expr * DAY_STRIDE
+            # A block crosses lunch iff it starts <= P4 (pos <= 3) AND ends >= P6 (pos >= 4)
+            starts_am = model.NewBoolVar(f"am_{b_idx}")
+            ends_pm = model.NewBoolVar(f"pm_{b_idx}")
+            model.Add(start_pos_expr <= 3).OnlyEnforceIf(starts_am)
+            model.Add(start_pos_expr >= 4).OnlyEnforceIf(starts_am.Not())
+            model.Add(end_pos_expr >= 4).OnlyEnforceIf(ends_pm)
+            model.Add(end_pos_expr <= 3).OnlyEnforceIf(ends_pm.Not())
+            model.Add(crosses_lunch >= starts_am + ends_pm - 1)
+            objective_terms.append(-2 * crosses_lunch)
 
         # Teacher assignment & no-overlap
         teachers_b = blk["teachers"]
