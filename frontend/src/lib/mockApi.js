@@ -1,3 +1,4 @@
+import { scheduleFixture } from '../mocks/schedule'
 const jobs = new Map()
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -23,4 +24,8 @@ export async function cancelSolveJob(id) {
   const j = jobs.get(id)
   if (j) j.cancelled = true
   return { status: 'cancelled' }
+}
+export async function getSchedule() {
+  await wait(200)
+  return structuredClone(scheduleFixture)
 }
