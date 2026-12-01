@@ -57,27 +57,39 @@ def split_periods_into_blocks(total_periods: int) -> list[int]:
 def solve_timetable(payload: dict) -> dict:
     tables = payload.get("tables") or {}
     timeslots = tables.get("timeslot") or []
+    has_p11 = any(int(float(ts.get("period", 0) or 0)) == 11 for ts in timeslots)
     has_p12 = any(int(float(ts.get("period", 0) or 0)) > 11 for ts in timeslots)
 
-    # Pass 1: Keep all classes within Periods 1-11 (at most 10 non-lunch periods/day,
-    # zero Period 12 evening slots) while preferring Periods 1-10.
-    if has_p12:
+    # Pass 1 (Strict P1-10 for groups that fit in <=45 slots, P1-11 only for overloaded groups like G1, P12=0):
+    if has_p11 or has_p12:
         p11_tables = dict(tables)
         p11_tables["timeslot"] = [
             ts for ts in timeslots if int(float(ts.get("period", 0) or 0)) <= 11
         ]
         p11_payload = dict(payload)
         p11_payload["tables"] = p11_tables
-        res = _solve_single_pass(p11_payload, polish_sec=1.0)
+        res = _solve_single_pass(p11_payload, polish_sec=1.0, restrict_non_overloaded_to_p10=True)
         if res["status"] in ("OPTIMAL", "FEASIBLE"):
             return res
-        # Pass 2 fallback: only allow Period 12 if Periods 1-11 is genuinely infeasible/unknown
-        return _solve_single_pass(payload, polish_sec=1.0)
 
-    return _solve_single_pass(payload, polish_sec=1.0)
+        # Pass 2: Allow P1-11 for all groups (still P12=0) if tight teacher/room conflicts prevented Pass 1
+        res2 = _solve_single_pass(p11_payload, polish_sec=1.0, restrict_non_overloaded_to_p10=False)
+        if res2["status"] in ("OPTIMAL", "FEASIBLE"):
+            return res2
+
+        # Pass 3 fallback: Allow Period 12 only if Periods 1-11 is genuinely infeasible
+        if has_p12:
+            return _solve_single_pass(payload, polish_sec=1.0, restrict_non_overloaded_to_p10=False)
+        return res2
+
+    return _solve_single_pass(payload, polish_sec=1.0, restrict_non_overloaded_to_p10=False)
 
 
-def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
+def _solve_single_pass(
+    payload: dict,
+    polish_sec: float = 1.0,
+    restrict_non_overloaded_to_p10: bool = False,
+) -> dict:
     started = time.perf_counter()
 
     tables = payload.get("tables") or {}
@@ -143,9 +155,9 @@ def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
             if is_tuesday(day) and s["period"] == 8:
                 tue_p8_coords.append(coord)
 
-    # Precompute valid start coordinates per (length, wed_8_9_only).
+    # Precompute valid start coordinates per (length, wed_8_9_only, max_period).
     # Blocks may bridge cleanly across the Period 5 lunch break (P4 -> P6) with the same teacher & room.
-    def build_valid_starts(length: int, wed_8_9_only: bool = False) -> list[int]:
+    def build_valid_starts(length: int, wed_8_9_only: bool = False, max_period: int = 99) -> list[int]:
         starts = []
         for day in day_order:
             if wed_8_9_only and not is_wednesday(day):
@@ -153,6 +165,8 @@ def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
             day_slots = slots_by_day[day]
             for i in range(len(day_slots) - length + 1):
                 chunk = day_slots[i : i + length]
+                if chunk[-1]["period"] > max_period:
+                    continue
                 contiguous_or_lunch = all(
                     (chunk[k]["period"] == chunk[k - 1]["period"] + 1)
                     or (chunk[k - 1]["period"] == 4 and chunk[k]["period"] == 6)
@@ -343,15 +357,30 @@ def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
         }
 
     # Expand events into contiguous session blocks
+    p1_to_10_cap_pre = sum(
+        1 for day in day_order for s in slots_by_day[day] if s["period"] <= 10
+    )
+    overloaded_groups = {
+        gid for gid, load in group_total_demand.items() if load > p1_to_10_cap_pre
+    }
+
     blocks = []
     starts_cache = {}
 
     for ev in events:
+        # Groups that fit within Periods 1-10 (<=45 periods/week) are strictly kept within P1-10 in Pass 1
+        allow_p11_for_ev = (not restrict_non_overloaded_to_p10) or any(
+            gid in overloaded_groups for gid in ev["group_ids"]
+        )
+        max_p_for_ev = 99 if allow_p11_for_ev else 10
+
         lengths = split_periods_into_blocks(ev["total_periods"])
         for b_idx, length in enumerate(lengths):
-            cache_key = (length, ev["wed_8_9_only"])
+            cache_key = (length, ev["wed_8_9_only"], max_p_for_ev)
             if cache_key not in starts_cache:
-                starts_cache[cache_key] = build_valid_starts(length, wed_8_9_only=ev["wed_8_9_only"])
+                starts_cache[cache_key] = build_valid_starts(
+                    length, wed_8_9_only=ev["wed_8_9_only"], max_period=max_p_for_ev
+                )
             valid_starts = starts_cache[cache_key]
             if not valid_starts:
                 return {
