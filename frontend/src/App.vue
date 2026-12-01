@@ -1,6 +1,6 @@
 <template>
   <div v-localize class="app-root min-h-screen overflow-hidden bg-[#f4f8f6] text-slate-800 transition-colors duration-300 dark:bg-[#0b1220] dark:text-slate-100">
-    <PreferencesMenu />
+    <PreferencesMenu :class="{ 'hidden lg:flex': route.meta.preferencesInDrawer }" />
 
     <RouterView v-slot="{ Component }">
       <component :is="Component" v-if="Component" />
@@ -87,7 +87,10 @@
 
 <script setup>
 import { CalendarDays, FileDown, LoaderCircle, ShieldCheck, Sparkles } from '@lucide/vue'
+import { useRoute } from 'vue-router'
 import PreferencesMenu from './components/PreferencesMenu.vue'
+
+const route = useRoute()
 </script>
 
 <style scoped>

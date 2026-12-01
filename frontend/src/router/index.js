@@ -12,6 +12,7 @@ const router = createRouter({
         {
             path: '/',
             component: AppShell,
+            meta: { preferencesInDrawer: true },
             children: [
                 { path: '', component: () => import('../views/HomeView.vue'), meta: { title: 'หน้าหลัก' } },
                 { path: 'upload', component: () => import('../views/UploadView.vue'), meta: { title: 'นำเข้าข้อมูล' } },

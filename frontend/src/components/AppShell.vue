@@ -4,6 +4,8 @@ import { useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { House, Upload, ClipboardCheck, Cpu, CalendarDays, GraduationCap, Download, BookOpen, Menu, X, LogOut } from '@lucide/vue'
 
+import PreferencesMenu from './PreferencesMenu.vue'
+
 const items = [
   { to: '/', label: 'หน้าหลัก', icon: House },
   { to: '/guide', label: 'คู่มือการใช้งาน', icon: BookOpen },
@@ -42,7 +44,7 @@ function onKey(e) {
   if (!open.value || !drawer.value?.getClientRects().length) return
   if (e.key === 'Escape') closeDrawer()
   if (e.key !== 'Tab') return
-  const controls = drawer.value?.querySelectorAll('a[href], button:not(:disabled)')
+  const controls = drawer.value?.querySelectorAll('a[href], button:not(:disabled), select:not(:disabled)')
   if (!controls?.length) return
   const first = controls[0]
   const last = controls[controls.length - 1]
@@ -136,6 +138,9 @@ watch(open, async (visible) => {
           </a>
         </RouterLink>
       </nav>
+      <div class="mt-4 border-t border-slate-200 pt-4">
+        <PreferencesMenu embedded />
+      </div>
       <div v-if="auth.user" class="mt-4 border-t border-slate-200 pt-3">
         <p class="truncate px-3 pb-1 text-sm text-slate-500">{{ auth.user.name || auth.user.email }}</p>
         <button type="button" :disabled="leaving" @click="logout"
