@@ -160,6 +160,7 @@ export function createSolveJobsRouter(store) {
               rows: solverResult.rows || [],
               events: solverResult.events || [],
               latePeriodNotices: solverResult.latePeriodNotices || [],
+              analytics: solverResult.analytics || null,
               validation,
               createdAt: finishedAt,
               updatedAt: finishedAt,

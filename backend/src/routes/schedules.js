@@ -159,6 +159,7 @@ export function createSchedulesRouter(store) {
           elapsedMs: schedule.elapsedMs,
           totalRows: (schedule.rows || []).length,
           latePeriodNotices: schedule.latePeriodNotices || [],
+          analytics: schedule.analytics || null,
           validation: schedule.validation,
           exportedAt: new Date().toISOString(),
         })
