@@ -11,7 +11,7 @@ export default createRouter({
       component: AppShell,
       children: [
         { path: '', component: () => import('../views/HomeView.vue'), meta: { title: 'หน้าหลัก' } },
-        { path: 'upload', component: placeholder, meta: { title: 'นำเข้าข้อมูล' } },
+        { path: 'upload', component: () => import('../views/UploadView.vue'), meta: { title: 'นำเข้าข้อมูล' } },
         { path: 'validate', component: placeholder, meta: { title: 'ตรวจสอบข้อมูล' } },
         { path: 'generate', component: placeholder, meta: { title: 'จัดตารางสอน' } },
         { path: 'timetable', component: placeholder, meta: { title: 'ตารางสอน' } },
