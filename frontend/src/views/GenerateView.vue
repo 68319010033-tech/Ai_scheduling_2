@@ -132,6 +132,7 @@ async function run() {
           <SlidersHorizontal class="size-7" aria-hidden="true" />
         </div>
         <h2 class="mt-4 text-xl font-bold text-slate-900">ยังไม่มีชุดข้อมูลที่ยืนยันแล้ว</h2>
+        <p v-if="ds.saveError" role="alert" class="mt-2 text-sm text-red-700">{{ ds.saveError }}</p>
         <p class="mt-2 text-sm leading-6 text-slate-500">
           กรุณานำเข้าข้อมูลให้ครบ ตรวจสอบข้อผิดพลาด และยืนยันชุดข้อมูลก่อนเริ่มจัดตารางสอน
         </p>

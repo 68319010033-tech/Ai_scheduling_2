@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import AppShell from '../components/AppShell.vue'
 import { isMock } from '../lib/api'
 import { useAuthStore } from '../stores/auth'
+import { useDatasetStore } from '../stores/dataset'
 
 const router = createRouter({
     history: createWebHistory(),
@@ -25,8 +26,17 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
     if (isMock || to.meta.public) return true
-    const user = await useAuthStore().ensure()
-    return user ? true : { name: 'login', query: { redirect: to.fullPath } }
+    const auth = useAuthStore()
+    const login = { name: 'login', query: { redirect: to.fullPath } }
+    if (!await auth.ensure()) return login
+    try {
+        await useDatasetStore().restoreActiveDataset()
+    } catch (error) {
+        if (error.status !== 401) throw error
+        auth.expire()
+        return login
+    }
+    return auth.user ? true : login
 })
 
 // session หมดอายุระหว่างใช้งาน

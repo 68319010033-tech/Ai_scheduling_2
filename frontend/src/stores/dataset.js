@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { FILE_TYPES, suggestType } from '../lib/fileTypes'
 import { readFile } from '../lib/parseFile'
 import * as api from '../lib/api'
+import { useAuthStore } from './auth'
 
 // ลำดับคอลัมน์ตรงกับ TABLE_SCHEMAS ของ backend
 const TABLE_COLUMNS = {
@@ -27,6 +28,61 @@ export const useDatasetStore = defineStore('dataset', () => {
   const saveError = ref('')
   let seq = 0
   let savedAdvisors = '{}'
+  let restoredAccountKey = ''
+  let restoreRequest
+
+  function activeDatasetKey() {
+    const userId = useAuthStore().user?.id
+    return !api.isMock && userId ? `scheduling:active-dataset:${userId}` : ''
+  }
+
+  function writeActiveDataset(key, id) {
+    if (!key) return
+    try {
+      if (id) localStorage.setItem(key, id)
+      else localStorage.removeItem(key)
+    } catch {
+      // The current session still works when browser storage is unavailable.
+    }
+  }
+
+  watch(datasetId, (id) => writeActiveDataset(activeDatasetKey(), id), { flush: 'sync' })
+
+  async function restoreActiveDataset() {
+    const key = activeDatasetKey()
+    if (!key || datasetId.value || entries.value.length) return
+    if (restoreRequest?.key === key) return restoreRequest.promise
+    if (key === restoredAccountKey) return
+
+    let id
+    try {
+      id = localStorage.getItem(key)
+    } catch {
+      return
+    }
+    restoredAccountKey = key
+    if (!id) return
+
+    const promise = (async () => {
+      try {
+        const data = await api.getDataset(id)
+        if (activeDatasetKey() === key && !datasetId.value && !entries.value.length) loadDataset(data)
+      } catch (error) {
+        if (error.status === 401) {
+          restoredAccountKey = ''
+          throw error
+        }
+        if (error.status === 404 || error.status === 403) writeActiveDataset(key, '')
+        else if (activeDatasetKey() === key) saveError.value = 'เปิดชุดข้อมูลล่าสุดไม่สำเร็จ กรุณารีเฟรชเพื่อลองอีกครั้ง'
+      }
+    })()
+    restoreRequest = { key, promise }
+    try {
+      await promise
+    } finally {
+      if (restoreRequest?.promise === promise) restoreRequest = undefined
+    }
+  }
 
   async function addFiles(fileList) {
     // คัดลอกก่อน: FileList ของ input จะว่างเมื่อหน้า upload ล้างค่า input ระหว่างที่ยังอ่านไฟล์อยู่
@@ -146,7 +202,10 @@ export const useDatasetStore = defineStore('dataset', () => {
 
   // เปิดชุดข้อมูลที่บันทึกไว้ (server คืน tables เป็น array ของแถว)
   async function openSaved(id) {
-    const data = await api.getDataset(id)
+    loadDataset(await api.getDataset(id))
+  }
+
+  function loadDataset(data) {
     entries.value = FILE_TYPES.map((t) => {
       const rows = data.tables?.[t.id] ?? []
       const source = data.sources?.[t.id]
@@ -162,5 +221,5 @@ export const useDatasetStore = defineStore('dataset', () => {
   )
   const ready = computed(() => missing.value.length === 0)
 
-  return { homeroomOptions, advisorMap, suggestions, confirmSuggestions, saveAdvisors, recoverVersion, entries, addFiles, remove, missing, ready, tables, history, editCell, undo, datasetId, datasetVersion, saving, saveError, saveToServer, openSaved }
+  return { homeroomOptions, advisorMap, suggestions, confirmSuggestions, saveAdvisors, recoverVersion, entries, addFiles, remove, missing, ready, tables, history, editCell, undo, datasetId, datasetVersion, saving, saveError, saveToServer, openSaved, restoreActiveDataset }
 })
