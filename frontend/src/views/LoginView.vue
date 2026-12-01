@@ -248,7 +248,7 @@ const FIELD = 'mt-1 w-full min-h-12 rounded-xl border bg-[#fbfdfc] px-3 py-2.5 f
           </button>
         </form>
 
-        <div v-if="config?.googleEnabled" v-show="!isForgot" ref="googleBox" data-no-translate class="google-sign-in mt-4 flex justify-center"></div>
+        <div v-if="config?.googleEnabled" v-show="!isForgot" ref="googleBox" :data-dark="theme === 'dark' ? '' : null" data-no-translate class="google-sign-in mt-4 flex justify-center"></div>
 
         <p v-if="isForgot" class="mt-4 text-center text-sm">
           <button type="button" class="font-semibold text-primary-700 underline underline-offset-4" @click="setMode('login')">กลับไปเข้าสู่ระบบ</button>
@@ -427,13 +427,19 @@ const FIELD = 'mt-1 w-full min-h-12 rounded-xl border bg-[#fbfdfc] px-3 py-2.5 f
   .auth-shell { grid-template-columns: minmax(0, 1fr); }
   .auth-visual { display: none; }
 }
-/* Google adds a light gutter inside the personalized sign-in iframe. */
-:global(.dark) .google-sign-in :deep(iframe) {
-  color-scheme: dark;
-  clip-path: inset(2px 10px round 4px);
+/* Clip Google's outer frame, including the gutter around its personalized button. */
+.google-sign-in[data-dark] :deep(> div:has(iframe)) {
+  background: transparent !important;
+  clip-path: inset(3px 10px round 4px);
 }
 
-:global(.dark) .google-sign-in:focus-within {
+.google-sign-in[data-dark] :deep(iframe) {
+  display: block;
+  background: transparent;
+  color-scheme: dark;
+}
+
+.google-sign-in[data-dark]:focus-within {
   outline: 2px solid #a7f3d0;
   outline-offset: 2px;
   border-radius: 8px;
