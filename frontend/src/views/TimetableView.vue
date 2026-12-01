@@ -412,12 +412,12 @@ async function downloadImage() {
 
         <div class="timetable-viewport overflow-x-auto overscroll-x-contain p-1 sm:p-5">
           <div ref="wrap" data-theme-ignore class="schedule-grid min-w-[56rem] bg-white p-2 sm:p-3" :class="mode === 'formal' ? 'font-formal text-black' : ''">
-            <div class="grid gap-1" :style="{ gridTemplateColumns: `5.5rem repeat(${periods.length}, minmax(0, 1fr))` }">
+            <div class="grid" :class="mode === 'formal' ? 'border-t border-l border-black' : 'gap-1'" :style="{ gridTemplateColumns: `5.5rem repeat(${periods.length}, minmax(0, 1fr))` }">
               <div class="schedule-day schedule-heading flex min-h-10 items-center px-2 text-sm font-bold"
-                :class="mode === 'formal' ? 'border border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
+                :class="mode === 'formal' ? 'border-r border-b border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
                 :style="{ gridRow: 1, gridColumn: 1 }">วัน</div>
               <div v-for="p in periods" :key="p" class="schedule-heading flex min-h-10 flex-col items-center justify-center px-1 py-1 text-center text-xs font-bold"
-                :class="mode === 'formal' ? 'border border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
+                :class="mode === 'formal' ? 'border-r border-b border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
                 :style="{ gridRow: 1, gridColumn: col(p) }">
                 <template v-if="LUNCH.includes(p)">พักกลางวัน</template>
                 <template v-else>
@@ -430,10 +430,10 @@ async function downloadImage() {
 
               <template v-for="(d, di) in DAY_TH" :key="d">
                 <div class="schedule-day schedule-heading flex min-h-20 items-center px-2 text-sm font-bold"
-                  :class="mode === 'formal' ? 'border border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
+                  :class="mode === 'formal' ? 'border-r border-b border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
                   :style="{ gridRow: di + 2, gridColumn: 1 }">{{ d }}</div>
                 <div v-for="p in periods" :key="`${d}-${p}`" class="schedule-empty min-h-20"
-                  :class="[mode === 'formal' ? 'border border-black' : 'rounded-lg border border-slate-100', LUNCH.includes(p) ? 'bg-slate-100' : 'bg-white']"
+                  :class="[mode === 'formal' ? 'border-r border-b border-black' : 'rounded-lg border border-slate-100', LUNCH.includes(p) ? 'bg-slate-100' : 'bg-white']"
                   :style="{ gridRow: di + 2, gridColumn: col(p) }">
                   <p v-if="showMeeting && di === 1 && p === 8" class="m-1 rounded-md bg-blue-50 px-1.5 py-2 text-center text-xs font-bold text-blue-900">
                     ประชุมหัวหน้า
@@ -443,7 +443,7 @@ async function downloadImage() {
 
               <button v-for="(b, i) in blocks" :key="i" type="button"
                 class="z-10 flex min-h-20 min-w-0 flex-col items-center justify-center gap-1 px-1.5 py-1.5 text-center text-xs leading-tight transition hover:brightness-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-700"
-                :class="mode === 'formal' ? 'schedule-formal-lesson border border-black bg-white' : 'schedule-lesson rounded-lg border-2 shadow-sm'"
+                :class="mode === 'formal' ? 'schedule-formal-lesson border-r border-b border-black bg-white' : 'schedule-lesson rounded-lg border-2 shadow-sm'"
                 :style="blockStyle(b)" :aria-label="`${[b.subjectId, subjectName(b.subjectId)].filter(Boolean).join(' ')}, ${DAY_TH[b.day]}, ${hhmm(b.start)} ถึง ${hhmm(b.end)}`"
                 @click="open(b)">
                 <span class="font-bold [overflow-wrap:anywhere]">{{ b.subjectId }}</span>
