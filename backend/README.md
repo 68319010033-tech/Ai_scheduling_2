@@ -37,8 +37,9 @@ All authenticated routes use same-origin / credentialed HTTP-only cookies (`ai_s
 | Area | Endpoint | Notes |
 |---|---|---|
 | Health | `GET /api/health` | Returns `{"ok":true}` |
-| Auth | `GET /api/auth/config` | `{ selfRegister, googleEnabled, passwordResetEnabled }` |
+| Auth | `GET /api/auth/config` | `{ selfRegister, googleEnabled, googleClientId, passwordResetEnabled }` |
 | Auth | `POST /api/auth/register`, `/login`, `/refresh`, `/logout`, `GET /me` | Cookie session auth |
+| Auth | `POST /api/auth/google` | `{ credential }` (Google GIS ID token) → server-side verified signup/login |
 | Auth | `POST /api/auth/forgot-password`, `/reset-password` | Brevo single-use expiring reset links |
 | Rules | `GET /api/rules` | Rule catalog (`room.type_match`, `teacher.leader_meeting`, `class.homeroom`, `time.activity_lock`, `class.shared_groups`) |
 | Import | `POST /api/datasets/import` | `{ files, mode?: 'auto' \| 'preview' }` → `201` with `datasetId`, `version`, `counts`, `cleansing`, `suggestions`, `issues` |
@@ -61,4 +62,5 @@ All authenticated routes use same-origin / credentialed HTTP-only cookies (`ai_s
   - `FIREBASE_SERVICE_ACCOUNT_JSON` — Single-line Firebase service account JSON
   - `BREVO_API_KEY` — Brevo transactional API key (`xkeysib-...`)
   - `BREVO_SENDER_EMAIL` — Verified Brevo sender email
+  - `GOOGLE_CLIENT_ID` — Google OAuth 2.0 Web Client ID (for Sign in with Google)
 - `COOKIE_SAMESITE` defaults to `none` in `render.yaml` for cross-origin Render frontend/backend domains (set `lax` if proxied on the same origin).

@@ -365,3 +365,86 @@ test('Preview & Apply cleaning API preserves raw values and applies only confirm
     await new Promise((resolve) => server.close(resolve))
   }
 })
+
+test('Google Sign-In flow: server-side verification, signup, linking, invalid token, password guard', async () => {
+  const mockGoogle = {
+    isConfigured: () => true,
+    getClientId: () => 'test-google-client-id.apps.googleusercontent.com',
+    async verifyIdToken(token) {
+      if (token === 'valid-new-user-token') {
+        return {
+          googleId: 'goog_123',
+          email: 'newgmail@gmail.com',
+          name: 'ผู้ใช้ กูเกิล',
+          picture: 'https://example.com/avatar.png',
+        }
+      }
+      if (token === 'valid-existing-user-token') {
+        return {
+          googleId: 'goog_456',
+          email: 'existing@gmail.com',
+          name: 'ผู้ใช้เดิม',
+          picture: null,
+        }
+      }
+      throw new Error('Invalid token')
+    },
+  }
+
+  const { app } = await createApp(null, undefined, mockGoogle)
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, () => resolve(s))
+  })
+  const { port } = server.address()
+  const baseUrl = `http://127.0.0.1:${port}`
+
+  try {
+    const client = createClient(baseUrl)
+
+    // Config exposes googleEnabled and googleClientId
+    const cfg = await client.request('GET', '/api/auth/config')
+    assert.equal(cfg.data.googleEnabled, true)
+    assert.equal(cfg.data.googleClientId, 'test-google-client-id.apps.googleusercontent.com')
+
+    // Invalid token rejected with 401
+    const bad = await client.request('POST', '/api/auth/google', { credential: 'bad-token' })
+    assert.equal(bad.status, 401)
+    assert.equal(bad.data.error.code, 'INVALID_GOOGLE_TOKEN')
+
+    // New user Google signup -> 201 + session cookie works on /auth/me
+    const signup = await client.request('POST', '/api/auth/google', {
+      credential: 'valid-new-user-token',
+    })
+    assert.equal(signup.status, 201)
+    assert.equal(signup.data.isNew, true)
+    assert.equal(signup.data.user.email, 'newgmail@gmail.com')
+
+    const me = await client.request('GET', '/api/auth/me')
+    assert.equal(me.status, 200)
+    assert.equal(me.data.user.email, 'newgmail@gmail.com')
+
+    // Google-only user attempting password login gets helpful Thai error
+    const pwAttempt = await client.request('POST', '/api/auth/login', {
+      email: 'newgmail@gmail.com',
+      password: 'somepassword',
+    })
+    assert.equal(pwAttempt.status, 401)
+    assert.equal(pwAttempt.data.error.code, 'GOOGLE_ACCOUNT_ONLY')
+
+    // Existing email/password user can sign in with Google and link their account
+    const client2 = createClient(baseUrl)
+    await client2.request('POST', '/api/auth/register', {
+      name: 'ผู้ใช้เดิม',
+      email: 'existing@gmail.com',
+      password: 'password123',
+    })
+    const linked = await client2.request('POST', '/api/auth/google', {
+      credential: 'valid-existing-user-token',
+    })
+    assert.equal(linked.status, 200)
+    assert.equal(linked.data.isNew, false)
+    assert.equal(linked.data.user.email, 'existing@gmail.com')
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
+})

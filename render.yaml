@@ -41,3 +41,5 @@ services:
         value: ระบบจัดตารางสอนอัตโนมัติ
       - key: PASSWORD_RESET_TTL_MIN
         value: "30"
+      - key: GOOGLE_CLIENT_ID
+        sync: false

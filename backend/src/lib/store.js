@@ -36,7 +36,7 @@ class MemoryStore {
     return { ok: true, adapter: 'memory' }
   }
 
-  async createUser({ name, email, passwordHash }) {
+  async createUser({ name, email, passwordHash = null, googleId = null, picture = null, authProvider = 'local' }) {
     const emailLower = email.trim().toLowerCase()
     if (this.usersByEmail.has(emailLower)) return null
     const user = {
@@ -44,10 +44,22 @@ class MemoryStore {
       name: name.trim(),
       email: emailLower,
       passwordHash,
+      googleId,
+      picture,
+      authProvider,
       createdAt: new Date().toISOString(),
     }
     this.users.set(user.id, user)
     this.usersByEmail.set(emailLower, user.id)
+    return clone(user)
+  }
+
+  async linkUserGoogle(userId, { googleId, picture = null }) {
+    const user = this.users.get(userId)
+    if (!user) return null
+    user.googleId = googleId
+    if (picture) user.picture = picture
+    user.updatedAt = new Date().toISOString()
     return clone(user)
   }
 
@@ -217,7 +229,7 @@ class FirebaseRtdbStore {
     return copy
   }
 
-  async createUser({ name, email, passwordHash }) {
+  async createUser({ name, email, passwordHash = null, googleId = null, picture = null, authProvider = 'local' }) {
     const emailLower = email.trim().toLowerCase()
     const existing = await this.findUserByEmail(emailLower)
     if (existing) return null
@@ -226,10 +238,24 @@ class FirebaseRtdbStore {
       name: name.trim(),
       email: emailLower,
       passwordHash,
+      googleId,
+      picture,
+      authProvider,
       createdAt: new Date().toISOString(),
     }
-    await this.db.ref(`users/${user.id}`).set(user)
+    await this.db.ref(`users/${user.id}`).set(sanitizeForRtdb(user))
     return clone(user)
+  }
+
+  async linkUserGoogle(userId, { googleId, picture = null }) {
+    const ref = this.db.ref(`users/${userId}`)
+    const snap = await ref.once('value')
+    if (!snap.exists()) return null
+    const patch = { googleId, updatedAt: new Date().toISOString() }
+    if (picture) patch.picture = picture
+    await ref.update(sanitizeForRtdb(patch))
+    const updated = await ref.once('value')
+    return clone(updated.val())
   }
 
   async findUserByEmail(email) {

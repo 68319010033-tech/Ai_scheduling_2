@@ -14,7 +14,11 @@ import { createDatasetsRouter } from './routes/datasets.js'
 import { createSolveJobsRouter } from './routes/solveJobs.js'
 import { createSchedulesRouter } from './routes/schedules.js'
 
-export async function createApp(customStore = null, customMailer = undefined) {
+export async function createApp(
+  customStore = null,
+  customMailer = undefined,
+  customGoogleVerifier = undefined
+) {
   const store = customStore || (await createStore())
   const app = express()
 
@@ -26,7 +30,7 @@ export async function createApp(customStore = null, customMailer = undefined) {
   app.use('/api', originCheckMiddleware)
 
   app.use('/api/health', createHealthRouter())
-  app.use('/api/auth', createAuthRouter(store, customMailer))
+  app.use('/api/auth', createAuthRouter(store, customMailer, customGoogleVerifier))
   app.use('/api/rules', createRulesRouter())
   app.use('/api/datasets', createDatasetsRouter(store))
   app.use('/api/solve-jobs', createSolveJobsRouter(store))

@@ -44,6 +44,7 @@ export const config = {
   brevoSenderEmail: (process.env.BREVO_SENDER_EMAIL || '').trim(),
   brevoSenderName: (process.env.BREVO_SENDER_NAME || 'ระบบจัดตารางสอนอัตโนมัติ').trim(),
   passwordResetTtlMin: Number(process.env.PASSWORD_RESET_TTL_MIN || 30),
+  googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
   pythonBin: detectPythonBin(),
   solverScriptPath: path.join(BACKEND_ROOT, 'worker', 'solve.py'),
   solverTimeLimitSec: Number(process.env.SOLVER_TIME_LIMIT_SEC || (isProd ? 180 : 60)),
