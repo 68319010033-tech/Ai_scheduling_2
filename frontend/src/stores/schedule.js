@@ -8,6 +8,8 @@ export const useScheduleStore = defineStore('schedule', () => {
   const rows = ref([])
   const masters = ref(null)
   const tables = ref(null) // ตารางข้อมูลของชุดที่ใช้สร้างตารางสอนนี้
+  const latePeriodNotices = ref([])
+  const analytics = ref(null)
   const loading = ref(false)
   const error = ref('')
 
@@ -15,6 +17,8 @@ export const useScheduleStore = defineStore('schedule', () => {
     if (!id || (id === scheduleId.value && masters.value)) return
     loading.value = true
     error.value = ''
+    latePeriodNotices.value = []
+    analytics.value = null
     try {
       const data = await api.getSchedule(id)
       let m = data.masters
@@ -29,6 +33,8 @@ export const useScheduleStore = defineStore('schedule', () => {
       rows.value = data.rows
       tables.value = t
       masters.value = m
+      latePeriodNotices.value = Array.isArray(data.latePeriodNotices) ? data.latePeriodNotices : []
+      analytics.value = data.analytics ?? null
       scheduleId.value = id
     } catch (e) {
       rows.value = []
@@ -42,5 +48,5 @@ export const useScheduleStore = defineStore('schedule', () => {
   }
   const cells = computed(() => (masters.value ? buildCells(rows.value, masters.value) : []))
 
-  return { scheduleId, rows, masters, tables, loading, error, cells, load }
+  return { scheduleId, rows, masters, tables, latePeriodNotices, analytics, loading, error, cells, load }
 })

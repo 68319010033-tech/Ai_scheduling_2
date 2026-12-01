@@ -91,7 +91,9 @@ export const useJobStore = defineStore('job', () => {
       if (DONE.includes(j.status)) {
         stop()
         if (j.status === 'succeeded') scheduleId.value = j.scheduleId
-        if (j.status === 'failed') error.value = j.error ?? { message: 'ตัวแก้ปัญหาล้มเหลว' }
+        if (j.status === 'failed') {
+          error.value = { ...j.error, message: j.error?.message || j.diagnosis || 'ตัวแก้ปัญหาล้มเหลว' }
+        }
         return
       }
       pollTimer = setTimeout(poll, POLL_MS)

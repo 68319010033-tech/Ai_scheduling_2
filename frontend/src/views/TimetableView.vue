@@ -85,6 +85,25 @@ const badge = computed(() => {
 })
 const subjectCount = computed(() => new Set(viewCells.value.map((c) => c.subjectId)).size)
 const dayCount = computed(() => new Set(viewCells.value.map((c) => c.day).filter((d) => d >= 0)).size)
+const lateNotice = computed(() => kind.value === 'group'
+  ? sch.latePeriodNotices.find((notice) => String(notice.group_id) === entityId.value)?.message
+  : '')
+const analyticsCards = computed(() => {
+  const data = sch.analytics
+  if (!data) return []
+  const pct = (value) => Number.isFinite(value) ? `${value}%` : null
+  const teacher = data.teacherLoad
+  const gaps = data.groupGaps
+  return [
+    { label: 'คาบที่จัดได้ภายในคาบ 1–10', value: pct(data.withinP10Percent) },
+    { label: 'คาบ 11 / คาบ 12', value: Number.isFinite(data.p11Rows) && Number.isFinite(data.p12Rows) ? `${data.p11Rows} / ${data.p12Rows}` : null },
+    { label: 'การใช้ห้อง', value: pct(data.roomUtilizationPercent) },
+    { label: 'ภาระสอนเฉลี่ยต่อครู', value: teacher?.avgPeriods,
+      detail: teacher && `ครู ${teacher.activeTeachers} คน · ต่ำสุด ${teacher.minPeriods} · สูงสุด ${teacher.maxPeriods} คาบ${teacher.busiestTeacherName ? ` (${teacher.busiestTeacherName})` : ''}` },
+    { label: 'คาบว่างระหว่างเรียนรวม', value: gaps?.totalInternalGaps,
+      detail: Number.isFinite(gaps?.avgGapsPerGroup) ? `เฉลี่ย ${gaps.avgGapsPerGroup} คาบต่อกลุ่ม` : '' },
+  ].filter(({ value }) => value != null)
+})
 const currentKind = computed(() => KINDS.find((x) => x.id === kind.value))
 
 const hhmm = (t) => String(t ?? '').slice(0, 5)
@@ -292,6 +311,21 @@ async function downloadImage() {
           </div>
         </template>
       </section>
+
+      <details v-if="analyticsCards.length" class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+        <summary class="cursor-pointer font-bold text-slate-900">สถิติของตารางทั้งหมด</summary>
+        <dl class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div v-for="card in analyticsCards" :key="card.label" class="rounded-xl bg-slate-50 p-3">
+            <dt class="text-sm text-slate-600">{{ card.label }}</dt>
+            <dd class="text-xl font-bold tabular-nums text-slate-900">{{ card.value }}</dd>
+            <dd v-if="card.detail" class="mt-1 break-words text-xs text-slate-600">{{ card.detail }}</dd>
+          </div>
+        </dl>
+      </details>
+
+      <p v-if="lateNotice" role="status" class="rounded-xl border border-slate-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+        {{ lateNotice }}
+      </p>
 
       <section v-if="sch.masters && entityId" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
