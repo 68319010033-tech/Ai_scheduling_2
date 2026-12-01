@@ -97,18 +97,18 @@ export function createSolveJobsRouter(store) {
         await store.setIdempotentJobId(req.user.id, idempotencyKey, job.id)
       }
 
-      // Execute CP-SAT solver asynchronously
+      // Execute CP-SAT solver asynchronously via FIFO queue (1 concurrent worker on Render Free)
       setImmediate(async () => {
         try {
-          const current = await store.getSolveJob(job.id)
-          if (!current || current.status === 'cancelled') return
-
-          current.status = 'running'
-          current.updatedAt = new Date().toISOString()
-          await store.saveSolveJob(current)
-
           const solverResult = await runSolverJob({
             jobId: job.id,
+            onStart: async () => {
+              const current = await store.getSolveJob(job.id)
+              if (!current || current.status === 'cancelled') return
+              current.status = 'running'
+              current.updatedAt = new Date().toISOString()
+              await store.saveSolveJob(current)
+            },
             payload: {
               tables: ds.tables,
               decisions: ds.decisions || {},

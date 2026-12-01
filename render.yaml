@@ -25,6 +25,8 @@ services:
         value: "180"
       - key: SOLVER_NUM_WORKERS
         value: "1"
+      - key: SOLVER_MAX_CONCURRENT
+        value: "1"
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET

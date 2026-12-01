@@ -2,18 +2,28 @@ import { spawn } from 'node:child_process'
 import { config } from '../config.js'
 
 const activeProcesses = new Map()
+const pendingQueue = []
+let runningCount = 0
 
-export function cancelSolverProcess(jobId) {
-  const proc = activeProcesses.get(jobId)
-  if (proc && !proc.killed) {
-    proc.kill('SIGTERM')
-    activeProcesses.delete(jobId)
-    return true
+function pumpQueue() {
+  while (runningCount < config.solverMaxConcurrent && pendingQueue.length > 0) {
+    const entry = pendingQueue.shift()
+    if (entry.cancelled) continue
+    runningCount += 1
+    executeSolver(entry)
+      .then(entry.resolve, entry.reject)
+      .finally(() => {
+        runningCount -= 1
+        pumpQueue()
+      })
   }
-  return false
 }
 
-export function runSolverJob({ jobId, payload }) {
+async function executeSolver({ jobId, payload, onStart }) {
+  if (typeof onStart === 'function') {
+    await onStart()
+  }
+
   return new Promise((resolve, reject) => {
     const startedAt = Date.now()
     const child = spawn(config.pythonBin, [config.solverScriptPath], {
@@ -99,5 +109,45 @@ export function runSolverJob({ jobId, payload }) {
 
     child.stdin.write(JSON.stringify(payload))
     child.stdin.end()
+  })
+}
+
+export function cancelSolverProcess(jobId) {
+  // Check pending queue first
+  const idx = pendingQueue.findIndex((item) => item.jobId === jobId)
+  if (idx !== -1) {
+    const [entry] = pendingQueue.splice(idx, 1)
+    entry.cancelled = true
+    entry.resolve({
+      status: 'CANCELLED',
+      elapsedMs: 0,
+      rows: [],
+      events: [],
+      diagnosis: 'ยกเลิกงานจัดตารางสอนแล้ว',
+    })
+    return true
+  }
+
+  // Otherwise kill running child process
+  const proc = activeProcesses.get(jobId)
+  if (proc && !proc.killed) {
+    proc.kill('SIGTERM')
+    activeProcesses.delete(jobId)
+    return true
+  }
+  return false
+}
+
+export function runSolverJob({ jobId, payload, onStart }) {
+  return new Promise((resolve, reject) => {
+    pendingQueue.push({
+      jobId,
+      payload,
+      onStart,
+      resolve,
+      reject,
+      cancelled: false,
+    })
+    pumpQueue()
   })
 }

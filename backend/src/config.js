@@ -49,5 +49,6 @@ export const config = {
   solverScriptPath: path.join(BACKEND_ROOT, 'worker', 'solve.py'),
   solverTimeLimitSec: Number(process.env.SOLVER_TIME_LIMIT_SEC || (isProd ? 180 : 60)),
   solverNumWorkers: Number(process.env.SOLVER_NUM_WORKERS || (isProd ? 1 : 4)),
+  solverMaxConcurrent: Math.max(1, Number(process.env.SOLVER_MAX_CONCURRENT || 1)),
   selfRegister: process.env.SELF_REGISTER !== 'false',
 }
