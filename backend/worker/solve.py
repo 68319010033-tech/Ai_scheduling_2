@@ -390,17 +390,20 @@ def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
                 event_day_terms[(ev["event_id"], d_idx)].append(db)
             model.AddExactlyOne(day_bools)
 
-        # Soft preference: strongly prefer Periods 1-10; penalize Period 11 and heavily penalize Period 12
+        # Soft preference: pack classes into earlier empty slots first (P1-10),
+        # strongly penalize Period 11, and heavily penalize Period 12.
+        end_period_expr = s_var - day_expr * DAY_STRIDE + (length - 1)
+        objective_terms.append(-end_period_expr)
+
         max_possible_end = max((c % DAY_STRIDE) + length - 1 for c in valid_starts)
         if max_possible_end >= 11:
-            end_period_expr = s_var - day_expr * DAY_STRIDE + (length - 1)
             p11_used = model.NewBoolVar(f"p11_{b_idx}")
             model.Add(end_period_expr <= 10).OnlyEnforceIf(p11_used.Not())
-            objective_terms.append(-10 * p11_used)
+            objective_terms.append(-20 * p11_used)
             if max_possible_end >= 12:
                 p12_used = model.NewBoolVar(f"p12_{b_idx}")
                 model.Add(end_period_expr <= 11).OnlyEnforceIf(p12_used.Not())
-                objective_terms.append(-40 * p12_used)
+                objective_terms.append(-80 * p12_used)
 
         # Teacher assignment & no-overlap
         teachers_b = blk["teachers"]
