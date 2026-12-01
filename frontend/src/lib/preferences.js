@@ -15,6 +15,10 @@ export const theme = ref(readStorage(STORAGE_THEME, 'light') === 'dark' ? 'dark'
 export const locale = ref(readStorage(STORAGE_LOCALE, 'th') === 'en' ? 'en' : 'th')
 
 const en = {
+  'ไปหน้าตารางสอน': 'Go to timetable',
+  'ชื่อชุดข้อมูล': 'Dataset name',
+  'ชื่อตารางสอน': 'Timetable name',
+  'ไปหน้าส่งออก': 'Go to export',
   'จันทร์': 'Monday',
   'อังคาร': 'Tuesday',
   'พุธ': 'Wednesday',
