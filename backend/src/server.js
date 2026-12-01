@@ -41,10 +41,19 @@ export async function createApp(
   })
 
   const frontendDist = path.resolve(BACKEND_ROOT, '../frontend/dist')
-  app.use(express.static(frontendDist))
+  app.use(express.static(frontendDist, {
+    setHeaders(res, filePath) {
+      if (path.extname(filePath) === '.html') {
+        res.setHeader('Cache-Control', 'no-store')
+      }
+    },
+  }))
+  app.use('/assets', (_req, res) => {
+    res.set('Cache-Control', 'no-store').status(404).type('text/plain').send('Asset not found')
+  })
   app.get('/{*page}', (req, res, next) => {
     if (path.extname(req.path)) return next()
-    res.sendFile('index.html', { root: frontendDist }, (error) => {
+    res.sendFile('index.html', { root: frontendDist, headers: { 'Cache-Control': 'no-store' } }, (error) => {
       if (error?.status === 404) return next()
       if (error) next(error)
     })

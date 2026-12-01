@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import AppShell from '../components/AppShell.vue'
 import { isMock } from '../lib/api'
@@ -24,6 +25,19 @@ const router = createRouter({
             ],
         },
     ],
+})
+
+export const routeAssetFailed = ref(false)
+
+router.onError((error) => {
+    if (/dynamically imported module|importing a module script|loading chunk|unable to preload css|failed to load module script/i.test(error.message)) {
+        routeAssetFailed.value = true
+    } else {
+        console.error(error)
+    }
+})
+router.afterEach((_to, _from, failure) => {
+    if (!failure) routeAssetFailed.value = false
 })
 
 router.beforeEach(async (to) => {

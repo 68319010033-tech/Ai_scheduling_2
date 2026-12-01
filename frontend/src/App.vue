@@ -2,6 +2,16 @@
   <div v-localize class="app-root min-h-screen overflow-hidden bg-[#f4f8f6] text-slate-800 transition-colors duration-300 dark:bg-[#0b1220] dark:text-slate-100">
     <PreferencesMenu :class="{ 'hidden lg:flex': route.meta.preferencesInDrawer }" />
 
+    <div v-if="routeAssetFailed" role="alert"
+      class="fixed inset-x-4 bottom-4 z-[70] mx-auto flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-300 bg-white p-4 text-slate-900 shadow-lg">
+      <p class="min-w-0 flex-1 text-sm">
+        {{ locale === 'en' ? 'This page could not load. Reload to get the latest version.' : 'เปิดหน้านี้ไม่ได้ กรุณาโหลดหน้าใหม่เพื่อใช้เวอร์ชันล่าสุด' }}
+      </p>
+      <button type="button" class="workflow-primary" @click="reloadPage">
+        {{ locale === 'en' ? 'Reload page' : 'โหลดหน้าใหม่' }}
+      </button>
+    </div>
+
     <RouterView v-slot="{ Component }">
       <component :is="Component" v-if="Component" />
 
@@ -88,9 +98,12 @@
 <script setup>
 import { CalendarDays, FileDown, LoaderCircle, ShieldCheck, Sparkles } from '@lucide/vue'
 import { useRoute } from 'vue-router'
+import { routeAssetFailed } from './router'
+import { locale } from './lib/preferences'
 import PreferencesMenu from './components/PreferencesMenu.vue'
 
 const route = useRoute()
+const reloadPage = () => window.location.reload()
 </script>
 
 <style scoped>
