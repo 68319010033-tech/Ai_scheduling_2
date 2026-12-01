@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import {
   Download,
+  CircleAlert,
   CalendarDays,
   Users,
   DoorOpen,
