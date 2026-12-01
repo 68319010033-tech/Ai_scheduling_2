@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import {
   ArrowRight,
   ArrowUpRight,
+  BookOpen,
   CalendarDays,
   Check,
   CircleAlert,
@@ -342,6 +343,22 @@ onMounted(checkHealth)
         </section>
       </div>
     </div>
+
+    <section class="relative overflow-hidden rounded-2xl border border-emerald-200 bg-linear-to-br from-emerald-50 via-white to-teal-50 p-5 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-6 sm:p-6">
+      <div class="flex items-start gap-4">
+        <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-emerald-700 text-white shadow-sm">
+          <BookOpen class="size-6" aria-hidden="true" />
+        </span>
+        <div class="min-w-0">
+          <p class="text-xs font-bold uppercase tracking-[0.15em] text-emerald-700">Help center</p>
+          <h2 class="mt-1 text-lg font-bold text-slate-900">มือใหม่ใช้งานระบบ? อ่านคู่มือได้ที่นี่</h2>
+          <p class="mt-1 max-w-2xl text-sm leading-6 text-slate-600">ดูวิธีเตรียมไฟล์ทั้ง 7 ประเภท ตรวจสอบข้อมูล ตั้งเงื่อนไขจัดตาราง และส่งออกผลลัพธ์ทีละขั้นตอน</p>
+        </div>
+      </div>
+      <RouterLink to="/guide" class="mt-4 inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:mt-0 sm:w-auto">
+        เปิดคู่มือการใช้งาน <ArrowRight class="size-4" aria-hidden="true" />
+      </RouterLink>
+    </section>
 
     <footer class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-4 text-xs text-slate-400">
       <span>AI Scheduling System</span>
