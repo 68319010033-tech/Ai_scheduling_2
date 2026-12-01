@@ -228,3 +228,29 @@ html.dark body {
 .dark .app-root [class~="border-emerald-200"] { border-color: #365447 !important; }
 .dark .app-root [class~="ring-red-100"] { --tw-ring-color: #49313a !important; }
 .dark .app-root [class~="ring-amber-100"] { --tw-ring-color: #4a3c28 !important; }
+
+
+/* Dark mode: Tailwind translucent background utilities need their own overrides. */
+.dark .app-root [class*="bg-slate-50/"] { background-color: #172337 !important; }
+.dark .app-root [class*="bg-slate-100/"] { background-color: #202e43 !important; }
+.dark .app-root [class*="bg-white/"] { background-color: #1a2638 !important; }
+
+.dark .app-root [class*="bg-red-50/"] { background-color: #241b27 !important; }
+.dark .app-root [class*="bg-red-100/"] { background-color: #35232d !important; }
+.dark .app-root [class*="bg-amber-50/"] { background-color: #29251d !important; }
+.dark .app-root [class*="bg-amber-100/"] { background-color: #393020 !important; }
+.dark .app-root [class*="bg-emerald-50/"],
+.dark .app-root [class*="bg-green-50/"] { background-color: #192923 !important; }
+.dark .app-root [class*="bg-blue-50/"] { background-color: #1b2938 !important; }
+.dark .app-root [class*="bg-violet-50/"] { background-color: #262238 !important; }
+
+.dark .app-root [class*="text-red-"] { color: #d995a1 !important; }
+.dark .app-root [class*="text-amber-"] { color: #d8bd86 !important; }
+.dark .app-root [class*="text-emerald-"],
+.dark .app-root [class*="text-green-"] { color: #91c4a9 !important; }
+.dark .app-root [class*="text-primary-"] { color: #91c8b2 !important; }
+
+.dark .app-root [class*="border-red-"] { border-color: #65404a !important; }
+.dark .app-root [class*="border-amber-"] { border-color: #665536 !important; }
+.dark .app-root [class*="border-emerald-"],
+.dark .app-root [class*="border-green-"] { border-color: #365447 !important; }
