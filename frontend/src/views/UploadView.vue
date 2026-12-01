@@ -44,7 +44,7 @@ function isDuplicate(entry) {
         </section>
 
         <section v-if="store.entries.length" class="workflow-panel">
-          <h2 class="text-lg font-bold">ไฟล์ที่เลือก</h2>
+          <h2 class="text-lg font-bold text-primary-900">ไฟล์ที่เลือก</h2>
           <ul class="mt-3 space-y-3">
             <li v-for="e in store.entries" :key="e.id" class="rounded-xl border border-slate-200 p-4">
               <div class="flex items-start justify-between gap-3">
@@ -91,7 +91,7 @@ function isDuplicate(entry) {
 
       </div>
       <section class="workflow-panel" aria-live="polite">
-        <h2 class="text-lg font-bold">ความพร้อมของข้อมูล</h2>
+        <h2 class="text-lg font-bold text-primary-900">ความพร้อมของข้อมูล</h2>
         <ul class="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
           <li v-for="t in FILE_TYPES" :key="t.id" class="flex items-center gap-2">
             <CheckCircle2 v-if="!store.missing.some((m) => m.id === t.id)" class="size-5 text-primary-700" />

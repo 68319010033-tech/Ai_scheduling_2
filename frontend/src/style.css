@@ -65,6 +65,7 @@ html.dark body {
   background: #0b1220;
   color: #e2e8f0;
 }
+.dark .app-root :is(.workflow-panel, .workflow-secondary):not([data-theme-ignore]):not([data-theme-ignore] *),
 .dark .app-root .bg-white:not([data-theme-ignore]):not([data-theme-ignore] *) {
   background-color: #111c2e;
 }
@@ -116,6 +117,7 @@ html.dark body {
 .dark .app-root .text-blue-900,
 .dark .app-root .text-blue-800,
 .dark .app-root .text-blue-700 { color: #93c5fd; }
+.dark .app-root :is(.workflow-panel, .workflow-secondary):not([data-theme-ignore]):not([data-theme-ignore] *),
 .dark .app-root .border-slate-100,
 .dark .app-root .border-slate-200,
 .dark .app-root .border-slate-300 { border-color: #334155; }
@@ -155,5 +157,7 @@ html.dark body {
 .dark .app-root .schedule-print-area .bg-white { background: #fff !important; }
 .dark .app-root .schedule-print-area .text-slate-900,
 .dark .app-root .schedule-print-area .text-slate-800 { color: #111827 !important; }
+.dark .app-root .workflow-secondary:not([data-theme-ignore]):not([data-theme-ignore] *) { color: #e2e8f0; }
+.dark .app-root .workflow-secondary:not([data-theme-ignore]):not([data-theme-ignore] *):hover,
 .dark .app-root .hover\:bg-slate-50:hover { background-color: #243247; }
 .dark .app-root .hover\:bg-primary-50:hover { background-color: #12372f; }
