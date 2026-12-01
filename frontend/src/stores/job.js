@@ -44,6 +44,15 @@ export const useJobStore = defineStore('job', () => {
     for (const r of RULES) rules.value[r.id] = value
   }
 
+  // เปิดตารางที่บันทึกไว้
+  function open(id) {
+    stop()
+    jobId.value = ''
+    error.value = null
+    status.value = 'idle'
+    scheduleId.value = id
+  }
+
   async function start(datasetId, datasetVersion) {
     stop()
     error.value = null
@@ -94,5 +103,5 @@ export const useJobStore = defineStore('job', () => {
     }
   }
 
-  return { rules, seed, status, jobId, scheduleId, error, elapsed, stale, start, cancel, setAll }
+  return { rules, seed, status, jobId, scheduleId, error, elapsed, stale, start, cancel, setAll, open }
 })

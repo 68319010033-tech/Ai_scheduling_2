@@ -1,0 +1,572 @@
+diff --git a/frontend/src/components/SavedList.vue b/frontend/src/components/SavedList.vue
+new file mode 100644
+index 0000000..9ce072e
+--- /dev/null
++++ b/frontend/src/components/SavedList.vue
+@@ -0,0 +1,66 @@
++<script setup>
++import { onMounted, ref, watch } from 'vue'
++
++const props = defineProps({
++  title: { type: String, required: true },
++  load: { type: Function, required: true }, // คืนรายการ { id, name, updatedAt }
++  open: { type: Function, required: true },
++  remove: { type: Function, default: null },
++  refreshKey: { type: Number, default: 0 },
++})
++const items = ref([])
++const selected = ref('')
++const busy = ref(false)
++const error = ref('')
++
++async function run(action) {
++  busy.value = true
++  error.value = ''
++  try {
++    await action()
++  } catch (e) {
++    error.value = e.message
++  } finally {
++    busy.value = false
++  }
++}
++async function refresh() {
++  items.value = await props.load()
++  if (!items.value.some((i) => i.id === selected.value)) selected.value = ''
++}
++function onRemove() {
++  const item = items.value.find((i) => i.id === selected.value)
++  if (!window.confirm(`ลบ “${item.name}” ออกจากรายการที่บันทึกไว้?`)) return
++  run(async () => {
++    await props.remove(item.id)
++    await refresh()
++  })
++}
++const when = (v) => (v ? new Date(v).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '')
++
++onMounted(() => run(refresh))
++watch(() => props.refreshKey, () => run(refresh))
++</script>
++
++<template>
++  <div v-if="items.length || error" class="w-full text-slate-900">
++    <div v-if="items.length" class="flex flex-wrap items-end gap-3">
++      <label class="min-w-56 flex-1 text-sm font-semibold">
++        {{ title }}
++        <select v-model="selected" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal">
++          <option value="">— เลือกรายการ —</option>
++          <option v-for="i in items" :key="i.id" :value="i.id">{{ i.name }} · {{ when(i.updatedAt) }}</option>
++        </select>
++      </label>
++      <button type="button" :disabled="!selected || busy" @click="run(() => open(selected))"
++        class="rounded-lg border border-primary-700 px-4 py-2 font-semibold text-primary-700 hover:bg-primary-50 disabled:cursor-not-allowed disabled:opacity-40">
++        เปิด
++      </button>
++      <button v-if="remove" type="button" :disabled="!selected || busy" @click="onRemove"
++        class="rounded-lg border border-red-300 px-4 py-2 font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40">
++        ลบ
++      </button>
++    </div>
++    <p v-if="error" role="alert" class="mt-2 text-red-700">{{ error }}</p>
++  </div>
++</template>
+diff --git a/frontend/src/lib/api.js b/frontend/src/lib/api.js
+index 6d6900c..27ef321 100644
+--- a/frontend/src/lib/api.js
++++ b/frontend/src/lib/api.js
+@@ -3,7 +3,7 @@ import * as mock from './mockApi'
+ export const isMock = import.meta.env.VITE_USE_MOCK === 'true'
+ 
+ let refreshing = null // คำขอ refresh ที่ค้างอยู่ ใช้ร่วมกันทุกคำขอ
+-const NO_REFRESH = ['/auth/login', '/auth/register', '/auth/google', '/auth/refresh', '/auth/logout']
++const NO_REFRESH = ['/auth/login', '/auth/register', '/auth/google', '/auth/refresh', '/auth/logout', '/auth/forgot-password', '/auth/reset-password']
+ 
+ function refreshSession() {
+   refreshing ||= fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' })
+@@ -42,6 +42,8 @@ export const login = (body) => request('POST', '/auth/login', body)
+ export const register = (body) => request('POST', '/auth/register', body)
+ export const googleLogin = (credential) => request('POST', '/auth/google', { credential })
+ export const logout = () => request('POST', '/auth/logout')
++export const forgotPassword = (email) => request('POST', '/auth/forgot-password', { email })
++export const resetPassword = (token, password) => request('POST', '/auth/reset-password', { token, password })
+ 
+ export const importDataset = (files) =>
+   isMock ? mock.importDataset(files) : request('POST', '/datasets/import', { files })
+diff --git a/frontend/src/lib/exportSource.js b/frontend/src/lib/exportSource.js
+index 4935266..d223594 100644
+--- a/frontend/src/lib/exportSource.js
++++ b/frontend/src/lib/exportSource.js
+@@ -15,13 +15,13 @@ export function useScheduleSource() {
+   const scheduleRows = computed(() => schedule.rows ?? [])
+   const tables = computed(() =>
+     Object.fromEntries(
+-      Object.entries(dataset.tables ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v : (v?.rows ?? [])]),
++      Object.entries(schedule.tables ?? dataset.tables ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v : (v?.rows ?? [])]),
+     ),
+   )
+ 
+   // เปิด /export ตรงๆ โดยยังไม่เคยเปิดหน้าตารางสอน ต้องโหลดผลลัพธ์ก่อน
+   async function ensureLoaded() {
+-    if (scheduleId.value && !scheduleRows.value.length) await schedule.load(scheduleId.value)
++    if (scheduleId.value) await schedule.load(scheduleId.value) // load ข้ามให้เองถ้าโหลดแล้ว
+   }
+ 
+   return { scheduleId, scheduleRows, tables, ensureLoaded }
+diff --git a/frontend/src/router/index.js b/frontend/src/router/index.js
+index 207d528..e7ced41 100644
+--- a/frontend/src/router/index.js
++++ b/frontend/src/router/index.js
+@@ -7,6 +7,7 @@ const router = createRouter({
+   history: createWebHistory(),
+   routes: [
+     { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), meta: { public: true, title: 'เข้าสู่ระบบ' } },
++    { path: '/reset-password', name: 'reset-password', component: () => import('../views/ResetPasswordView.vue'), meta: { public: true, title: 'ตั้งรหัสผ่านใหม่' } },
+     {
+       path: '/',
+       component: AppShell,
+diff --git a/frontend/src/stores/dataset.js b/frontend/src/stores/dataset.js
+index d569ffc..441b02a 100644
+--- a/frontend/src/stores/dataset.js
++++ b/frontend/src/stores/dataset.js
+@@ -1,9 +1,20 @@
+ import { defineStore } from 'pinia'
+-import { computed, ref } from 'vue'
++import { computed, ref, watch } from 'vue'
+ import { FILE_TYPES, suggestType } from '../lib/fileTypes'
+ import { readFile } from '../lib/parseFile'
+ import * as api from '../lib/api'
+ 
++// ลำดับคอลัมน์ตรงกับ TABLE_SCHEMAS ของ backend
++const TABLE_COLUMNS = {
++  teacher: ['teacher_id', 'teacher_name', 'role'],
++  teach: ['teacher_id', 'subject_id'],
++  student_group: ['group_id', 'group_name', 'student_count', 'advisor'],
++  register: ['group_id', 'subject_id'],
++  subject: ['subject_id', 'subject_name', 'theory', 'practice', 'credit'],
++  room: ['room_id', 'room_name', 'room_type'],
++  timeslot: ['timeslot_id', 'day', 'period', 'start', 'end'],
++}
++
+ export const useDatasetStore = defineStore('dataset', () => {
+   const entries = ref([]) // { id, sourceName, sheets, sheetIndex, type, error }
+   const history = ref([])
+@@ -14,7 +25,8 @@ export const useDatasetStore = defineStore('dataset', () => {
+   let seq = 0
+ 
+   async function addFiles(fileList) {
+-    for (const file of fileList) {
++    // คัดลอกก่อน: FileList ของ input จะว่างเมื่อหน้า upload ล้างค่า input ระหว่างที่ยังอ่านไฟล์อยู่
++    for (const file of Array.from(fileList)) {
+       const entry = { id: ++seq, sourceName: file.name, sheets: [], sheetIndex: 0, type: '', error: '' }
+       try {
+         entry.sheets = await readFile(file)
+@@ -73,10 +85,33 @@ export const useDatasetStore = defineStore('dataset', () => {
+     }
+   }
+   
++  // เปลี่ยนไฟล์ ประเภท หรือ sheet แล้วต้องส่งข้อมูลใหม่
++  watch(
++    () => entries.value.map((e) => `${e.id}:${e.type}:${e.sheetIndex}`).join('|'),
++    () => {
++      history.value = []
++      datasetId.value = ''
++    },
++    { flush: 'sync' },
++  )
++
++  // เปิดชุดข้อมูลที่บันทึกไว้ (server คืน tables เป็น array ของแถว)
++  async function openSaved(id) {
++    const data = await api.getDataset(id)
++    entries.value = FILE_TYPES.map((t) => {
++      const rows = data.tables?.[t.id] ?? []
++      const sheet = { name: t.id, headers: TABLE_COLUMNS[t.id], rows }
++      return { id: ++seq, sourceName: `${data.name} (${t.id})`, sheets: [sheet], sheetIndex: 0, type: t.id, error: '' }
++    })
++    datasetId.value = data.datasetId
++    datasetVersion.value = data.version
++    saveError.value = ''
++  }
++
+   const missing = computed(() =>
+     FILE_TYPES.filter((t) => !entries.value.some((e) => !e.error && e.type === t.id)),
+   )
+   const ready = computed(() => missing.value.length === 0)
+ 
+-   return { entries, addFiles, remove, missing, ready, tables, history, editCell, undo, datasetId, datasetVersion, saving, saveError, saveToServer }
++   return { entries, addFiles, remove, missing, ready, tables, history, editCell, undo, datasetId, datasetVersion, saving, saveError, saveToServer, openSaved }
+ })
+\ No newline at end of file
+diff --git a/frontend/src/stores/job.js b/frontend/src/stores/job.js
+index 5cd10db..39113d8 100644
+--- a/frontend/src/stores/job.js
++++ b/frontend/src/stores/job.js
+@@ -44,6 +44,15 @@ export const useJobStore = defineStore('job', () => {
+     for (const r of RULES) rules.value[r.id] = value
+   }
+ 
++  // เปิดตารางที่บันทึกไว้
++  function open(id) {
++    stop()
++    jobId.value = ''
++    error.value = null
++    status.value = 'idle'
++    scheduleId.value = id
++  }
++
+   async function start(datasetId, datasetVersion) {
+     stop()
+     error.value = null
+@@ -94,5 +103,5 @@ export const useJobStore = defineStore('job', () => {
+     }
+   }
+ 
+-  return { rules, seed, status, jobId, scheduleId, error, elapsed, stale, start, cancel, setAll }
++  return { rules, seed, status, jobId, scheduleId, error, elapsed, stale, start, cancel, setAll, open }
+ })
+\ No newline at end of file
+diff --git a/frontend/src/stores/schedule.js b/frontend/src/stores/schedule.js
+index a65bbd5..b7a61b1 100644
+--- a/frontend/src/stores/schedule.js
++++ b/frontend/src/stores/schedule.js
+@@ -2,12 +2,12 @@ import { defineStore } from 'pinia'
+ import { computed, ref } from 'vue'
+ import * as api from '../lib/api'
+ import { buildCells, mastersFromTables } from '../lib/timetable'
+-import { useDatasetStore } from './dataset'
+ 
+ export const useScheduleStore = defineStore('schedule', () => {
+   const scheduleId = ref('')
+   const rows = ref([])
+   const masters = ref(null)
++  const tables = ref(null) // ตารางข้อมูลของชุดที่ใช้สร้างตารางสอนนี้
+   const loading = ref(false)
+   const error = ref('')
+ 
+@@ -17,10 +17,24 @@ export const useScheduleStore = defineStore('schedule', () => {
+     error.value = ''
+     try {
+       const data = await api.getSchedule(id)
++      let m = data.masters
++      let t = null
++      if (!m) {
++        // backend ไม่ส่งชื่อมา ต้องโหลดจากชุดข้อมูลต้นทาง ไม่ใช้ไฟล์ที่อัปโหลดอยู่
++        const ds = await api.getDataset(data.datasetId)
++        t = ds.tables
++        m = mastersFromTables(Object.fromEntries(Object.entries(t).map(([k, v]) => [k, { rows: v }])))
++        m.subjects.HOMEROOM ??= 'กิจกรรมโฮมรูม'
++      }
+       rows.value = data.rows
+-      masters.value = data.masters ?? mastersFromTables(useDatasetStore().tables)
++      tables.value = t
++      masters.value = m
+       scheduleId.value = id
+     } catch (e) {
++      rows.value = []
++      tables.value = null
++      masters.value = null
++      scheduleId.value = ''
+       error.value = e.message
+     } finally {
+       loading.value = false
+@@ -28,5 +42,5 @@ export const useScheduleStore = defineStore('schedule', () => {
+   }
+   const cells = computed(() => (masters.value ? buildCells(rows.value, masters.value) : []))
+ 
+-  return { scheduleId, rows, masters, loading, error, cells, load }
++  return { scheduleId, rows, masters, tables, loading, error, cells, load }
+ })
+\ No newline at end of file
+diff --git a/frontend/src/views/LoginView.vue b/frontend/src/views/LoginView.vue
+index f622800..04102f6 100644
+--- a/frontend/src/views/LoginView.vue
++++ b/frontend/src/views/LoginView.vue
+@@ -2,14 +2,15 @@
+ import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+ import { useRoute, useRouter } from 'vue-router'
+ import { Eye, EyeOff } from '@lucide/vue'
+-import { getAuthConfig } from '../lib/api'
++import { forgotPassword, getAuthConfig } from '../lib/api'
+ import { useAuthStore } from '../stores/auth'
+ 
+ const auth = useAuthStore()
+ const route = useRoute()
+ const router = useRouter()
+ 
+-const mode = ref('login') // login | register
++const mode = ref('login') // login | register | forgot
++const notice = ref('')
+ const form = reactive({ name: '', email: '', password: '' })
+ const errors = reactive({ name: '', email: '', password: '' })
+ const showPassword = ref(false)
+@@ -19,16 +20,25 @@ const config = ref(null)
+ const configError = ref('')
+ const googleBox = ref(null)
+ const isRegister = computed(() => mode.value === 'register')
++const isForgot = computed(() => mode.value === 'forgot')
++const title = computed(() => ({ login: 'เข้าสู่ระบบ', register: 'สมัครสมาชิก', forgot: 'ลืมรหัสผ่าน' })[mode.value])
+ 
+ function setMode(m) {
+   mode.value = m
+   error.value = ''
++  notice.value = ''
+   Object.assign(errors, { name: '', email: '', password: '' })
+ }
+ function check() {
+-  errors.name = isRegister.value && !form.name.trim() ? 'กรุณากรอกชื่อ' : ''
++  errors.name = isRegister.value && form.name.trim().length < 2 ? 'กรุณากรอกชื่ออย่างน้อย 2 ตัวอักษร' : ''
+   errors.email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ? '' : 'กรุณากรอกอีเมลให้ถูกต้อง'
+-  errors.password = form.password ? '' : 'กรุณากรอกรหัสผ่าน'
++  errors.password = isForgot.value
++    ? ''
++    : !form.password
++      ? 'กรุณากรอกรหัสผ่าน'
++      : isRegister.value && form.password.length < 6
++        ? 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร'
++        : ''
+   return !errors.name && !errors.email && !errors.password
+ }
+ function done() {
+@@ -48,8 +58,22 @@ async function run(action) {
+     busy.value = false
+   }
+ }
++async function sendReset() {
++  if (busy.value) return
++  busy.value = true
++  error.value = ''
++  notice.value = ''
++  try {
++    notice.value = (await forgotPassword(form.email.trim())).message
++  } catch (e) {
++    error.value = e.message
++  } finally {
++    busy.value = false
++  }
++}
+ function submit() {
+   if (!check()) return
++  if (isForgot.value) return sendReset()
+   const body = { email: form.email.trim(), password: form.password }
+   run(() => (isRegister.value ? auth.register({ name: form.name.trim(), ...body }) : auth.login(body)))
+ }
+@@ -115,7 +139,7 @@ const FIELD = 'mt-1 w-full rounded-lg border bg-white px-3 py-2.5 font-normal te
+ 
+     <section class="flex items-center justify-center p-5">
+       <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+-        <h1 class="text-2xl font-bold leading-snug text-[#064e3b]">{{ isRegister ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ' }}</h1>
++        <h1 class="text-2xl font-bold leading-snug text-[#064e3b]">{{ title }}</h1>
+         <p v-if="configError" role="alert" class="mt-3 rounded-lg bg-red-50 px-3 py-2 text-[#b91c1c]">{{ configError }}</p>
+ 
+         <form class="mt-4 space-y-4" novalidate @submit.prevent="submit">
+@@ -129,7 +153,7 @@ const FIELD = 'mt-1 w-full rounded-lg border bg-white px-3 py-2.5 font-normal te
+             <input v-model="form.email" type="email" autocomplete="email" :class="[FIELD, errors.email ? 'border-red-500' : 'border-slate-300']" :aria-invalid="!!errors.email" />
+             <span v-if="errors.email" role="alert" class="font-normal text-[#b91c1c]">{{ errors.email }}</span>
+           </label>
+-          <div>
++          <div v-if="!isForgot">
+             <label for="password" class="block text-sm font-semibold">รหัสผ่าน</label>
+             <div class="relative">
+               <input id="password" v-model="form.password" :type="showPassword ? 'text' : 'password'"
+@@ -143,16 +167,24 @@ const FIELD = 'mt-1 w-full rounded-lg border bg-white px-3 py-2.5 font-normal te
+             <span v-if="errors.password" role="alert" class="text-sm text-[#b91c1c]">{{ errors.password }}</span>
+           </div>
+ 
++          <div v-if="mode === 'login' && config?.passwordResetEnabled" class="text-right text-sm">
++            <button type="button" class="font-semibold text-[#047857] underline" @click="setMode('forgot')">ลืมรหัสผ่าน?</button>
++          </div>
++
++          <p v-if="notice" role="status" class="rounded-lg bg-green-50 px-3 py-2 text-[#064e3b]">{{ notice }}</p>
+           <p v-if="error" role="alert" class="rounded-lg bg-red-50 px-3 py-2 text-[#b91c1c]">{{ error }}</p>
+           <button type="submit" :disabled="busy"
+             class="w-full rounded-lg bg-primary-700 px-4 py-2.5 font-semibold text-white hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-40">
+-            {{ busy ? 'กำลังดำเนินการ…' : isRegister ? 'สมัครสมาชิก' : 'เข้าสู่ระบบ' }}
++            {{ busy ? 'กำลังดำเนินการ…' : isForgot ? 'ส่งลิงก์ตั้งรหัสผ่านใหม่' : title }}
+           </button>
+         </form>
+ 
+-        <div v-if="config?.googleEnabled" ref="googleBox" class="mt-4 flex justify-center"></div>
++        <div v-if="config?.googleEnabled" v-show="!isForgot" ref="googleBox" class="mt-4 flex justify-center"></div>
+ 
+-        <p v-if="isRegister || config?.selfRegister" class="mt-4 text-center text-sm">
++        <p v-if="isForgot" class="mt-4 text-center text-sm">
++          <button type="button" class="font-semibold text-[#047857] underline" @click="setMode('login')">กลับไปเข้าสู่ระบบ</button>
++        </p>
++        <p v-else-if="isRegister || config?.selfRegister" class="mt-4 text-center text-sm">
+           {{ isRegister ? 'มีบัญชีแล้ว?' : 'ยังไม่มีบัญชี?' }}
+           <button type="button" class="font-semibold text-[#047857] underline" @click="setMode(isRegister ? 'login' : 'register')">
+             {{ isRegister ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก' }}
+diff --git a/frontend/src/views/ResetPasswordView.vue b/frontend/src/views/ResetPasswordView.vue
+new file mode 100644
+index 0000000..108b5e0
+--- /dev/null
++++ b/frontend/src/views/ResetPasswordView.vue
+@@ -0,0 +1,60 @@
++<script setup>
++import { ref } from 'vue'
++import { useRoute } from 'vue-router'
++import { resetPassword } from '../lib/api'
++
++const token = String(useRoute().query.token ?? '')
++const password = ref('')
++const confirm = ref('')
++const show = ref(false)
++const busy = ref(false)
++const error = ref('')
++const message = ref('')
++
++async function submit() {
++  error.value =
++    password.value.length < 6
++      ? 'รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร'
++      : password.value !== confirm.value
++        ? 'รหัสผ่านทั้งสองช่องไม่ตรงกัน'
++        : ''
++  if (error.value || busy.value) return
++  busy.value = true
++  try {
++    message.value = (await resetPassword(token, password.value)).message
++  } catch (e) {
++    error.value = e.message
++  } finally {
++    busy.value = false
++  }
++}
++</script>
++
++<template>
++  <main class="flex min-h-screen items-center justify-center bg-[#f4f8f6] p-5">
++    <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
++      <h1 class="text-2xl font-bold leading-snug text-[#064e3b]">ตั้งรหัสผ่านใหม่</h1>
++      <p v-if="!token" role="alert" class="mt-4 text-[#b91c1c]">ลิงก์ไม่ถูกต้อง กรุณาขอลิงก์ใหม่จากหน้าเข้าสู่ระบบ</p>
++      <p v-else-if="message" role="status" class="mt-4 rounded-lg bg-green-50 px-3 py-2 text-[#064e3b]">{{ message }}</p>
++      <form v-else class="mt-4 space-y-4" novalidate @submit.prevent="submit">
++        <label class="block text-sm font-semibold">
++          รหัสผ่านใหม่
++          <input v-model="password" :type="show ? 'text' : 'password'" autocomplete="new-password"
++            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />
++        </label>
++        <label class="block text-sm font-semibold">
++          ยืนยันรหัสผ่านใหม่
++          <input v-model="confirm" :type="show ? 'text' : 'password'" autocomplete="new-password"
++            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />
++        </label>
++        <label class="flex items-center gap-2 text-sm"><input v-model="show" type="checkbox" /> แสดงรหัสผ่าน</label>
++        <p v-if="error" role="alert" class="rounded-lg bg-red-50 px-3 py-2 text-[#b91c1c]">{{ error }}</p>
++        <button type="submit" :disabled="busy"
++          class="w-full rounded-lg bg-primary-700 px-4 py-2.5 font-semibold text-white hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-40">
++          {{ busy ? 'กำลังบันทึก…' : 'บันทึกรหัสผ่านใหม่' }}
++        </button>
++      </form>
++      <RouterLink to="/login" class="mt-4 block text-center text-sm font-semibold text-[#047857] underline">ไปหน้าเข้าสู่ระบบ</RouterLink>
++    </div>
++  </main>
++</template>
+diff --git a/frontend/src/views/TimetableView.vue b/frontend/src/views/TimetableView.vue
+index b99e451..8252740 100644
+--- a/frontend/src/views/TimetableView.vue
++++ b/frontend/src/views/TimetableView.vue
+@@ -1,8 +1,9 @@
+ <script setup>
+-import { computed, nextTick, onMounted, ref, watch } from 'vue'
++import { computed, nextTick, ref, watch } from 'vue'
+ import { Download } from '@lucide/vue'
+ import { toPng } from 'html-to-image'
+-import { isMock, saveSchedule } from '../lib/api'
++import { isMock, listSchedules, saveSchedule } from '../lib/api'
++import SavedList from '../components/SavedList.vue'
+ import SaveName from '../components/SaveName.vue'
+ import { DAY_TH, LUNCH, buildBlocks, cellsFor, periodTimes, subjectColors, visiblePeriods } from '../lib/timetable'
+ import { useJobStore } from '../stores/job'
+@@ -10,8 +11,10 @@ import { useScheduleStore } from '../stores/schedule'
+ 
+ const sch = useScheduleStore()
+ const job = useJobStore()
+-const scheduleId = job.scheduleId || (isMock ? 'mock-schedule' : '')
+-onMounted(() => sch.load(scheduleId))
++const scheduleId = computed(() => job.scheduleId || (isMock ? 'mock-schedule' : ''))
++watch(scheduleId, (id) => sch.load(id), { immediate: true })
++const refreshKey = ref(0)
++const loadSaved = async () => (await listSchedules()).schedules
+ 
+ const KINDS = [
+   { id: 'group', label: 'กลุ่มเรียน' },
+@@ -92,8 +95,10 @@ function onDialogClick(e) {
+ }
+ 
+ async function saveNamed(name) {
+-  await saveSchedule(scheduleId, name)
+-  return scheduleId
++  const id = scheduleId.value
++  await saveSchedule(id, name)
++  refreshKey.value++
++  return id
+ }
+ 
+ async function downloadImage() {
+@@ -122,6 +127,7 @@ async function downloadImage() {
+       <RouterLink to="/generate" class="mt-4 inline-block rounded-lg bg-primary-700 px-4 py-2.5 font-semibold text-white hover:bg-primary-600">
+         ไปหน้าจัดตารางสอน
+       </RouterLink>
++      <SavedList v-if="!isMock" class="mt-4" title="ตารางสอนที่บันทึกไว้" :load="loadSaved" :open="job.open" />
+     </section>
+ 
+     <template v-else>
+@@ -157,6 +163,8 @@ async function downloadImage() {
+         <p v-if="imageError" role="alert" class="mt-2 text-red-700">{{ imageError }}</p>
+         <div v-if="sch.masters" class="mt-4 border-t border-slate-100 pt-4">
+           <SaveName label="ชื่อตารางสอน" :save="saveNamed" :current-id="scheduleId" />
++          <SavedList v-if="!isMock" class="mt-3" title="ตารางสอนที่บันทึกไว้" :load="loadSaved" :open="job.open"
++            :refresh-key="refreshKey" />
+         </div>
+       </section>
+ 
+diff --git a/frontend/src/views/ValidateView.vue b/frontend/src/views/ValidateView.vue
+index 8cbb83d..a5c8f4a 100644
+--- a/frontend/src/views/ValidateView.vue
++++ b/frontend/src/views/ValidateView.vue
+@@ -6,7 +6,8 @@ import { FILE_TYPES } from '../lib/fileTypes'
+ import { validateTables } from '../lib/validate'
+ import { useDatasetStore } from '../stores/dataset'
+ import SaveName from '../components/SaveName.vue'
+-import { saveDataset } from '../lib/api'
++import SavedList from '../components/SavedList.vue'
++import { deleteDataset, isMock, listDatasets, saveDataset } from '../lib/api'
+ 
+ const PAGE_SIZE = 100
+ const store = useDatasetStore()
+@@ -20,8 +21,17 @@ async function saveNamed(name) {
+     const id = store.datasetId
+     if (!id) throw new Error(store.saveError || 'ส่งข้อมูลไม่สำเร็จ')
+     await saveDataset(id, name)
++    refreshKey.value++
+     return id
+ }
++const refreshKey = ref(0)
++const loadSaved = async () => (await listDatasets()).datasets
++async function openSaved(id) {
++    if (store.entries.length && !window.confirm('ข้อมูลที่เปิดอยู่จะถูกแทนที่ ต้องการเปิดชุดที่เลือกหรือไม่?')) return
++    await store.openSaved(id)
++    page.value = 0
++    search.value = ''
++}
+ const activeType = ref(FILE_TYPES[0].id)
+ const search = ref('')
+ const errorsOnly = ref(false)
+@@ -110,6 +120,8 @@ const cellClass = (i, h) => {
+                 class="mt-4 inline-block rounded-lg bg-primary-700 px-4 py-2.5 font-semibold text-white hover:bg-primary-600">
+                 ไปหน้านำเข้าข้อมูล
+             </RouterLink>
++            <SavedList v-if="!isMock" class="mt-4" title="ชุดข้อมูลที่บันทึกไว้" :load="loadSaved" :open="openSaved"
++                :remove="deleteDataset" />
+         </section>
+ 
+         <template v-else>
+@@ -142,6 +154,8 @@ const cellClass = (i, h) => {
+                          {{ store.saving ? 'กำลังส่งข้อมูล…' : 'ยืนยันและไปจัดตารางสอน' }}
+                     </button>
+                     <SaveName label="ชื่อชุดข้อมูล" :save="saveNamed" :current-id="store.datasetId" />
++                    <SavedList v-if="!isMock" title="ชุดข้อมูลที่บันทึกไว้" :load="loadSaved" :open="openSaved"
++                        :remove="deleteDataset" :refresh-key="refreshKey" />
+                     <p v-if="store.saveError" role="alert" class="w-full text-red-700">{{ store.saveError }}</p>
+                 </div>
+             </section>

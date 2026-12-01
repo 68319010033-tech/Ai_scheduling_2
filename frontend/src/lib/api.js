@@ -3,7 +3,7 @@ import * as mock from './mockApi'
 export const isMock = import.meta.env.VITE_USE_MOCK === 'true'
 
 let refreshing = null // คำขอ refresh ที่ค้างอยู่ ใช้ร่วมกันทุกคำขอ
-const NO_REFRESH = ['/auth/login', '/auth/register', '/auth/google', '/auth/refresh', '/auth/logout']
+const NO_REFRESH = ['/auth/login', '/auth/register', '/auth/google', '/auth/refresh', '/auth/logout', '/auth/forgot-password', '/auth/reset-password']
 
 function refreshSession() {
   refreshing ||= fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' })
@@ -42,6 +42,8 @@ export const login = (body) => request('POST', '/auth/login', body)
 export const register = (body) => request('POST', '/auth/register', body)
 export const googleLogin = (credential) => request('POST', '/auth/google', { credential })
 export const logout = () => request('POST', '/auth/logout')
+export const forgotPassword = (email) => request('POST', '/auth/forgot-password', { email })
+export const resetPassword = (token, password) => request('POST', '/auth/reset-password', { token, password })
 
 export const importDataset = (files) =>
   isMock ? mock.importDataset(files) : request('POST', '/datasets/import', { files })

@@ -6,7 +6,8 @@ import { FILE_TYPES } from '../lib/fileTypes'
 import { validateTables } from '../lib/validate'
 import { useDatasetStore } from '../stores/dataset'
 import SaveName from '../components/SaveName.vue'
-import { saveDataset } from '../lib/api'
+import SavedList from '../components/SavedList.vue'
+import { deleteDataset, isMock, listDatasets, saveDataset } from '../lib/api'
 
 const PAGE_SIZE = 100
 const store = useDatasetStore()
@@ -20,7 +21,16 @@ async function saveNamed(name) {
     const id = store.datasetId
     if (!id) throw new Error(store.saveError || 'ส่งข้อมูลไม่สำเร็จ')
     await saveDataset(id, name)
+    refreshKey.value++
     return id
+}
+const refreshKey = ref(0)
+const loadSaved = async () => (await listDatasets()).datasets
+async function openSaved(id) {
+    if (store.entries.length && !window.confirm('ข้อมูลที่เปิดอยู่จะถูกแทนที่ ต้องการเปิดชุดที่เลือกหรือไม่?')) return
+    await store.openSaved(id)
+    page.value = 0
+    search.value = ''
 }
 const activeType = ref(FILE_TYPES[0].id)
 const search = ref('')
@@ -110,6 +120,8 @@ const cellClass = (i, h) => {
                 class="mt-4 inline-block rounded-lg bg-primary-700 px-4 py-2.5 font-semibold text-white hover:bg-primary-600">
                 ไปหน้านำเข้าข้อมูล
             </RouterLink>
+            <SavedList v-if="!isMock" class="mt-4" title="ชุดข้อมูลที่บันทึกไว้" :load="loadSaved" :open="openSaved"
+                :remove="deleteDataset" />
         </section>
 
         <template v-else>
@@ -142,6 +154,8 @@ const cellClass = (i, h) => {
                          {{ store.saving ? 'กำลังส่งข้อมูล…' : 'ยืนยันและไปจัดตารางสอน' }}
                     </button>
                     <SaveName label="ชื่อชุดข้อมูล" :save="saveNamed" :current-id="store.datasetId" />
+                    <SavedList v-if="!isMock" title="ชุดข้อมูลที่บันทึกไว้" :load="loadSaved" :open="openSaved"
+                        :remove="deleteDataset" :refresh-key="refreshKey" />
                     <p v-if="store.saveError" role="alert" class="w-full text-red-700">{{ store.saveError }}</p>
                 </div>
             </section>

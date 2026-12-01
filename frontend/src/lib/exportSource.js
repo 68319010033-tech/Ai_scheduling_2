@@ -15,13 +15,13 @@ export function useScheduleSource() {
   const scheduleRows = computed(() => schedule.rows ?? [])
   const tables = computed(() =>
     Object.fromEntries(
-      Object.entries(dataset.tables ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v : (v?.rows ?? [])]),
+      Object.entries(schedule.tables ?? dataset.tables ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v : (v?.rows ?? [])]),
     ),
   )
 
   // เปิด /export ตรงๆ โดยยังไม่เคยเปิดหน้าตารางสอน ต้องโหลดผลลัพธ์ก่อน
   async function ensureLoaded() {
-    if (scheduleId.value && !scheduleRows.value.length) await schedule.load(scheduleId.value)
+    if (scheduleId.value) await schedule.load(scheduleId.value) // load ข้ามให้เองถ้าโหลดแล้ว
   }
 
   return { scheduleId, scheduleRows, tables, ensureLoaded }

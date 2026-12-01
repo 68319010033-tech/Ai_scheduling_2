@@ -2,12 +2,12 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import * as api from '../lib/api'
 import { buildCells, mastersFromTables } from '../lib/timetable'
-import { useDatasetStore } from './dataset'
 
 export const useScheduleStore = defineStore('schedule', () => {
   const scheduleId = ref('')
   const rows = ref([])
   const masters = ref(null)
+  const tables = ref(null) // ตารางข้อมูลของชุดที่ใช้สร้างตารางสอนนี้
   const loading = ref(false)
   const error = ref('')
 
@@ -17,10 +17,24 @@ export const useScheduleStore = defineStore('schedule', () => {
     error.value = ''
     try {
       const data = await api.getSchedule(id)
+      let m = data.masters
+      let t = null
+      if (!m) {
+        // backend ไม่ส่งชื่อมา ต้องโหลดจากชุดข้อมูลต้นทาง ไม่ใช้ไฟล์ที่อัปโหลดอยู่
+        const ds = await api.getDataset(data.datasetId)
+        t = ds.tables
+        m = mastersFromTables(Object.fromEntries(Object.entries(t).map(([k, v]) => [k, { rows: v }])))
+        m.subjects.HOMEROOM ??= 'กิจกรรมโฮมรูม'
+      }
       rows.value = data.rows
-      masters.value = data.masters ?? mastersFromTables(useDatasetStore().tables)
+      tables.value = t
+      masters.value = m
       scheduleId.value = id
     } catch (e) {
+      rows.value = []
+      tables.value = null
+      masters.value = null
+      scheduleId.value = ''
       error.value = e.message
     } finally {
       loading.value = false
@@ -28,5 +42,5 @@ export const useScheduleStore = defineStore('schedule', () => {
   }
   const cells = computed(() => (masters.value ? buildCells(rows.value, masters.value) : []))
 
-  return { scheduleId, rows, masters, loading, error, cells, load }
+  return { scheduleId, rows, masters, tables, loading, error, cells, load }
 })

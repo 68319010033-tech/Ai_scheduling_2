@@ -1,8 +1,9 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Download } from '@lucide/vue'
 import { toPng } from 'html-to-image'
-import { isMock, saveSchedule } from '../lib/api'
+import { isMock, listSchedules, saveSchedule } from '../lib/api'
+import SavedList from '../components/SavedList.vue'
 import SaveName from '../components/SaveName.vue'
 import { DAY_TH, LUNCH, buildBlocks, cellsFor, periodTimes, subjectColors, visiblePeriods } from '../lib/timetable'
 import { useJobStore } from '../stores/job'
@@ -10,8 +11,10 @@ import { useScheduleStore } from '../stores/schedule'
 
 const sch = useScheduleStore()
 const job = useJobStore()
-const scheduleId = job.scheduleId || (isMock ? 'mock-schedule' : '')
-onMounted(() => sch.load(scheduleId))
+const scheduleId = computed(() => job.scheduleId || (isMock ? 'mock-schedule' : ''))
+watch(scheduleId, (id) => sch.load(id), { immediate: true })
+const refreshKey = ref(0)
+const loadSaved = async () => (await listSchedules()).schedules
 
 const KINDS = [
   { id: 'group', label: 'กลุ่มเรียน' },
@@ -92,8 +95,10 @@ function onDialogClick(e) {
 }
 
 async function saveNamed(name) {
-  await saveSchedule(scheduleId, name)
-  return scheduleId
+  const id = scheduleId.value
+  await saveSchedule(id, name)
+  refreshKey.value++
+  return id
 }
 
 async function downloadImage() {
@@ -122,6 +127,7 @@ async function downloadImage() {
       <RouterLink to="/generate" class="mt-4 inline-block rounded-lg bg-primary-700 px-4 py-2.5 font-semibold text-white hover:bg-primary-600">
         ไปหน้าจัดตารางสอน
       </RouterLink>
+      <SavedList v-if="!isMock" class="mt-4" title="ตารางสอนที่บันทึกไว้" :load="loadSaved" :open="job.open" />
     </section>
 
     <template v-else>
@@ -157,6 +163,8 @@ async function downloadImage() {
         <p v-if="imageError" role="alert" class="mt-2 text-red-700">{{ imageError }}</p>
         <div v-if="sch.masters" class="mt-4 border-t border-slate-100 pt-4">
           <SaveName label="ชื่อตารางสอน" :save="saveNamed" :current-id="scheduleId" />
+          <SavedList v-if="!isMock" class="mt-3" title="ตารางสอนที่บันทึกไว้" :load="loadSaved" :open="job.open"
+            :refresh-key="refreshKey" />
         </div>
       </section>
 
