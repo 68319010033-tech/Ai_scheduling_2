@@ -2,10 +2,11 @@
 import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { House, Upload, ClipboardCheck, Cpu, CalendarDays, GraduationCap, Download, Menu, X, LogOut } from '@lucide/vue'
+import { House, Upload, ClipboardCheck, Cpu, CalendarDays, GraduationCap, Download, BookOpen, Menu, X, LogOut } from '@lucide/vue'
 
 const items = [
   { to: '/', label: 'หน้าหลัก', icon: House },
+  { to: '/guide', label: 'คู่มือการใช้งาน', icon: BookOpen },
   { to: '/upload', label: 'นำเข้าข้อมูล', icon: Upload },
   { to: '/validate', label: 'ตรวจสอบข้อมูล', icon: ClipboardCheck },
   { to: '/generate', label: 'จัดตารางสอน', icon: Cpu },
