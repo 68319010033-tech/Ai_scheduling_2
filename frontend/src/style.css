@@ -161,3 +161,70 @@ html.dark body {
 .dark .app-root .workflow-secondary:not([data-theme-ignore]):not([data-theme-ignore] *):hover,
 .dark .app-root .hover\:bg-slate-50:hover { background-color: #243247; }
 .dark .app-root .hover\:bg-primary-50:hover { background-color: #12372f; }
+
+
+/* Muted dark-mode status palette: softer contrast, no pale alert surfaces. */
+.dark .app-root [class~="bg-red-50/70"],
+.dark .app-root [class~="bg-red-50/40"],
+.dark .app-root [class~="bg-red-50/60"],
+.dark .app-root [class~="bg-red-50"] {
+  background-color: #241b27 !important;
+}
+.dark .app-root [class~="bg-red-100"] {
+  background-color: #35232d !important;
+}
+.dark .app-root [class~="bg-amber-50/70"],
+.dark .app-root [class~="bg-amber-50/60"],
+.dark .app-root [class~="bg-amber-50"] {
+  background-color: #29251d !important;
+}
+.dark .app-root [class~="bg-amber-100"] {
+  background-color: #393020 !important;
+}
+.dark .app-root [class~="bg-emerald-50/70"],
+.dark .app-root [class~="bg-emerald-50/60"],
+.dark .app-root [class~="bg-emerald-50"] {
+  background-color: #192923 !important;
+}
+.dark .app-root [class~="bg-emerald-100"],
+.dark .app-root [class~="bg-green-100"] {
+  background-color: #22372e !important;
+}
+.dark .app-root [class~="bg-primary-50/70"],
+.dark .app-root [class~="bg-primary-50"] {
+  background-color: #192923 !important;
+}
+.dark .app-root [class~="bg-blue-50/70"],
+.dark .app-root [class~="bg-blue-50"] {
+  background-color: #1b2938 !important;
+}
+.dark .app-root [class~="bg-violet-50/70"],
+.dark .app-root [class~="bg-violet-50"] {
+  background-color: #262238 !important;
+}
+
+/* Tone down status text while keeping it readable on dark surfaces. */
+.dark .app-root .text-red-950,
+.dark .app-root .text-red-900,
+.dark .app-root .text-red-800 { color: #e3a0aa !important; }
+.dark .app-root .text-red-700 { color: #d58b98 !important; }
+.dark .app-root .text-amber-900,
+.dark .app-root .text-amber-800 { color: #dfc28a !important; }
+.dark .app-root .text-amber-700 { color: #cfb477 !important; }
+.dark .app-root .text-emerald-900,
+.dark .app-root .text-emerald-800 { color: #9acbb4 !important; }
+.dark .app-root .text-emerald-700,
+.dark .app-root .text-emerald-600 { color: #83bda3 !important; }
+.dark .app-root .text-primary-900,
+.dark .app-root .text-primary-800,
+.dark .app-root .text-primary-700 { color: #91c8b2 !important; }
+
+/* Keep status outlines subtle instead of neon-like. */
+.dark .app-root [class~="border-red-200"],
+.dark .app-root [class~="border-red-300"] { border-color: #65404a !important; }
+.dark .app-root [class~="border-amber-200"],
+.dark .app-root [class~="border-amber-300"] { border-color: #665536 !important; }
+.dark .app-root [class~="border-emerald-100"],
+.dark .app-root [class~="border-emerald-200"] { border-color: #365447 !important; }
+.dark .app-root [class~="ring-red-100"] { --tw-ring-color: #49313a !important; }
+.dark .app-root [class~="ring-amber-100"] { --tw-ring-color: #4a3c28 !important; }
