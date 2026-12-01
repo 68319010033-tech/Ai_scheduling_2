@@ -99,10 +99,10 @@ function renderGoogleButton() {
   if (!googleIdentity || !container || isForgot.value) return
   container.replaceChildren()
   googleIdentity.renderButton(container, {
-    theme: theme.value === 'dark' ? 'filled_black' : 'outline',
+    theme: theme.value === 'dark' ? 'outline_dark' : 'outline',
     locale: locale.value,
     size: 'large',
-    width: Math.min(320, Math.floor(container.getBoundingClientRect().width) || 280),
+    width: Math.min(320, Math.max(1, container.clientWidth - 24)),
   })
 }
 
@@ -427,10 +427,8 @@ const FIELD = 'mt-1 w-full min-h-12 rounded-xl border bg-[#fbfdfc] px-3 py-2.5 f
   .auth-shell { grid-template-columns: minmax(0, 1fr); }
   .auth-visual { display: none; }
 }
-/* Clip Google's outer frame, including the gutter around its personalized button. */
 .google-sign-in[data-dark] :deep(> div:has(iframe)) {
   background: transparent !important;
-  clip-path: inset(3px 10px round 4px);
 }
 
 .google-sign-in[data-dark] :deep(iframe) {
