@@ -2,7 +2,7 @@
 import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { House, Upload, ClipboardCheck, Cpu, CalendarDays, GraduationCap, Download, Menu, PanelLeftClose, PanelLeftOpen, X, LogOut } from '@lucide/vue'
+import { House, Upload, ClipboardCheck, Cpu, CalendarDays, GraduationCap, Download, Menu, X, LogOut } from '@lucide/vue'
 
 const items = [
   { to: '/', label: 'หน้าหลัก', icon: House },
@@ -15,7 +15,6 @@ const items = [
 
 const route = useRoute()
 const open = ref(false)
-const railExpanded = ref(true)
 const trigger = ref(null)
 const drawer = ref(null)
 const closeButton = ref(null)
@@ -68,44 +67,41 @@ watch(open, async (visible) => {
 <template>
   <!-- Desktop rail -->
   <aside
-    class="fixed inset-y-0 left-0 z-30 hidden flex-col overflow-y-auto border-r border-slate-200 bg-white lg:flex"
-    :class="railExpanded ? 'w-60' : 'w-[76px]'"
+    class="group fixed inset-y-0 left-0 z-30 hidden w-[76px] flex-col overflow-y-auto border-r border-slate-200 bg-white shadow-sm transition-[width] duration-300 ease-in-out hover:w-60 lg:flex"
+    aria-label="เมนูหลัก"
   >
-    <div class="flex flex-wrap items-center gap-2 px-3 py-4" :class="railExpanded ? 'justify-between' : 'justify-center'">
-      <div class="flex min-w-0 items-center gap-2">
-        <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-700 text-white"><GraduationCap class="size-6" aria-hidden="true" /></span>
-        <span v-if="railExpanded" class="text-sm font-bold text-primary-900">AI Scheduling</span>
-      </div>
-      <button type="button" class="grid size-9 shrink-0 place-items-center rounded-lg text-slate-600 hover:bg-primary-50"
-        :aria-expanded="railExpanded" aria-controls="desktop-navigation"
-        :aria-label="railExpanded ? 'ย่อแถบเมนู' : 'ขยายแถบเมนู'" @click="railExpanded = !railExpanded">
-        <component :is="railExpanded ? PanelLeftClose : PanelLeftOpen" class="size-5" aria-hidden="true" />
-      </button>
-    </div>
-    <nav id="desktop-navigation" class="flex-1 space-y-1 px-3" aria-label="ขั้นตอนการทำงาน">
+    <RouterLink to="/" class="mb-5 flex h-12 shrink-0 items-center gap-3 overflow-hidden px-3 pt-4">
+      <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-700 text-white">
+        <GraduationCap class="size-6" aria-hidden="true" />
+      </span>
+      <span class="whitespace-nowrap text-sm font-bold text-primary-900 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+        AI Scheduling
+      </span>
+    </RouterLink>
+    <nav id="desktop-navigation" class="flex-1 space-y-1 overflow-x-hidden px-3" aria-label="ขั้นตอนการทำงาน">
       <RouterLink v-for="item in items" :key="item.to" :to="item.to" custom
         v-slot="{ href, navigate, isActive, isExactActive }">
-        <a :href="href" @click="navigate" :title="railExpanded ? undefined : item.label"
+        <a :href="href" @click="navigate" :title="item.label"
           :aria-current="(item.to === '/' ? isExactActive : isActive) ? 'page' : undefined"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium"
+          class="flex h-12 items-center gap-3 overflow-hidden rounded-xl px-3 font-medium transition"
           :class="(item.to === '/' ? isExactActive : isActive)
             ? 'bg-primary-50 text-primary-900'
             : 'text-slate-700 hover:bg-primary-50'">
           <component :is="item.icon" class="size-5 shrink-0" />
-          <span class="whitespace-nowrap" :class="{ 'sr-only': !railExpanded }">
+          <span class="whitespace-nowrap text-sm opacity-0 transition-opacity duration-200 group-hover:opacity-100">
             {{ item.label }}
           </span>
         </a>
       </RouterLink>
     </nav>
     <div v-if="auth.user" class="border-t border-slate-200 p-3 text-sm">
-      <p v-if="railExpanded" class="truncate px-3 pb-1 text-slate-600">
+      <p class="truncate px-3 pb-1 text-slate-600 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
         {{ auth.user.name || auth.user.email }}
       </p>
       <button type="button" aria-label="ออกจากระบบ" :disabled="leaving" @click="logout"
-        class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-slate-700 hover:bg-primary-50 disabled:opacity-40">
+        class="flex h-12 w-full items-center gap-3 overflow-hidden rounded-xl px-3 font-medium text-slate-700 transition hover:bg-primary-50 disabled:opacity-40">
         <LogOut class="size-5 shrink-0" />
-        <span class="whitespace-nowrap" :class="{ 'sr-only': !railExpanded }">ออกจากระบบ</span>
+        <span class="whitespace-nowrap text-sm opacity-0 transition-opacity duration-200 group-hover:opacity-100">ออกจากระบบ</span>
       </button>
       <p v-if="logoutError" role="alert" class="break-words px-1 text-xs text-red-700">{{ logoutError }}</p>
     </div>
@@ -150,7 +146,7 @@ watch(open, async (visible) => {
     </div>
   </div>
 
-  <main class="px-4 pb-8 pt-20 sm:px-6 lg:pt-8" :class="railExpanded ? 'lg:ml-60' : 'lg:ml-[76px]'">
+  <main class="px-4 pb-8 pt-20 sm:px-6 lg:ml-[76px] lg:pt-8">
     <RouterView />
   </main>
 </template>
