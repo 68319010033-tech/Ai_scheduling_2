@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
+  ArrowLeft,
   ArrowRight,
   CircleAlert,
   CircleCheck,
@@ -22,7 +23,9 @@ import PrintModal from '../components/PrintModal.vue'
 
 const { scheduleId, scheduleRows, tables, ensureLoaded } = useScheduleSource()
 
+const PREVIEW_PAGE_SIZE = 8
 const csvText = ref('')
+const previewPage = ref(0)
 const source = ref('local')
 const loading = ref(true)
 const loadError = ref('')
@@ -32,6 +35,7 @@ const xlsxBusy = ref(false)
 const xlsxError = ref('')
 
 async function loadCsv() {
+  previewPage.value = 0
   loading.value = true
   loadError.value = ''
   serverNote.value = ''
@@ -73,6 +77,11 @@ async function loadCsv() {
 onMounted(loadCsv)
 
 const report = computed(() => (csvText.value ? checkOutput(csvText.value, tables.value, scheduleRows.value) : null))
+const previewTotal = computed(() => report.value?.rows.length ?? 0)
+const previewStart = computed(() => previewPage.value * PREVIEW_PAGE_SIZE)
+const previewEnd = computed(() => Math.min(previewStart.value + PREVIEW_PAGE_SIZE, previewTotal.value))
+const previewRows = computed(() => report.value?.rows.slice(previewStart.value, previewEnd.value) ?? [])
+
 const canDownload = computed(() => !!report.value?.headerOk && report.value.errorCount === 0)
 const canWorkbook = computed(() => scheduleRows.value.length > 0 && (tables.value.timeslot?.length ?? 0) > 0)
 
@@ -282,7 +291,7 @@ const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounde
             <p class="mt-1 text-sm text-slate-500">ตรวจดูข้อมูลจริงในไฟล์ {{ OUTPUT_FILENAME }} ก่อนดาวน์โหลด</p>
           </div>
           <span class="w-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-            {{ Math.min(report.rows.length, 8) }} / {{ report.stats.rows }} แถว
+            {{ previewTotal }} แถว
           </span>
         </div>
 
@@ -298,8 +307,8 @@ const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounde
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(r, i) in report.rows.slice(0, 8)" :key="i" class="border-b border-slate-100 last:border-0 hover:bg-primary-50/40">
-                  <td class="px-3 py-3 text-center text-xs tabular-nums text-slate-400">{{ i + 1 }}</td>
+                <tr v-for="(r, i) in previewRows" :key="previewStart + i" class="border-b border-slate-100 last:border-0 hover:bg-primary-50/40">
+                  <td class="px-3 py-3 text-center text-xs tabular-nums text-slate-400">{{ previewStart + i + 1 }}</td>
                   <td v-for="h in OUTPUT_HEADER" :key="h" class="max-w-64 px-3 py-3 font-mono text-xs text-slate-700">
                     <span v-if="r[h]">{{ r[h] }}</span>
                     <span v-else class="italic text-slate-400">(ว่าง)</span>
@@ -312,7 +321,21 @@ const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounde
             </table>
           </div>
         </div>
-        <p class="mt-3 text-xs text-slate-500">แสดงตัวอย่างสูงสุด 8 แถว จากทั้งหมด {{ report.stats.rows }} แถว</p>
+        <div v-if="previewTotal" class="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <p role="status" aria-atomic="true" class="text-sm tabular-nums text-slate-600">
+            {{ previewStart + 1 }}–{{ previewEnd }} / {{ previewTotal }} แถว
+          </p>
+          <div v-if="previewTotal > PREVIEW_PAGE_SIZE" class="flex flex-wrap items-center gap-2">
+            <button type="button" :class="secondary" :disabled="previewPage === 0" @click="previewPage--">
+              <ArrowLeft class="size-4" aria-hidden="true" />
+              <span>ก่อนหน้า</span>
+            </button>
+            <button type="button" :class="secondary" :disabled="previewEnd >= previewTotal" @click="previewPage++">
+              <span>ถัดไป</span>
+              <ArrowRight class="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       </section>
 
       <section :class="card" class="overflow-hidden">
