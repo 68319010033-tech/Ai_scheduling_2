@@ -1,6 +1,19 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
-import { Download } from '@lucide/vue'
+import {
+  Download,
+  CalendarDays,
+  Users,
+  DoorOpen,
+  GraduationCap,
+  BookOpen,
+  Clock3,
+  Palette,
+  FileText,
+  ChevronRight,
+  RefreshCw,
+  X,
+} from '@lucide/vue'
 import { toPng } from 'html-to-image'
 import { isMock, listSchedules, saveSchedule } from '../lib/api'
 import SavedList from '../components/SavedList.vue'
@@ -13,17 +26,18 @@ const sch = useScheduleStore()
 const job = useJobStore()
 const scheduleId = computed(() => job.scheduleId || (isMock ? 'mock-schedule' : ''))
 watch(scheduleId, (id) => sch.load(id), { immediate: true })
+
 const refreshKey = ref(0)
 const loadSaved = async () => (await listSchedules()).schedules
 
 const KINDS = [
-  { id: 'group', label: 'กลุ่มเรียน' },
-  { id: 'teacher', label: 'ครู' },
-  { id: 'room', label: 'ห้อง' },
+  { id: 'group', label: 'กลุ่มเรียน', icon: GraduationCap },
+  { id: 'teacher', label: 'ครูผู้สอน', icon: Users },
+  { id: 'room', label: 'ห้องเรียน', icon: DoorOpen },
 ]
 const kind = ref('group')
 const entityId = ref('')
-const mode = ref('color') // color | formal
+const mode = ref('color')
 const selected = ref(null)
 const dlg = ref(null)
 const wrap = ref(null)
@@ -46,6 +60,7 @@ const entities = computed(() => {
   const names = nameMap.value[kind.value]
   return [...ids].sort().map((id) => ({ id, label: names[id] ? `${id} · ${names[id]}` : id }))
 })
+
 watch(
   entities,
   (list) => {
@@ -64,6 +79,9 @@ const badge = computed(() => {
   const e = entities.value.find((x) => x.id === entityId.value)
   return e ? `${k}: ${e.label}` : ''
 })
+const subjectCount = computed(() => new Set(viewCells.value.map((c) => c.subjectId)).size)
+const dayCount = computed(() => new Set(viewCells.value.map((c) => c.day).filter((d) => d >= 0)).size)
+const currentKind = computed(() => KINDS.find((x) => x.id === kind.value))
 
 const hhmm = (t) => String(t ?? '').slice(0, 5)
 const col = (p) => periods.value.indexOf(p) + 2
@@ -72,8 +90,9 @@ function blockStyle(b) {
   const pos = { gridRow: b.day + 2, gridColumn: `${col(b.startPeriod)} / span ${b.span}` }
   if (mode.value === 'formal') return pos
   const c = colors.value[b.subjectId]
-  return { ...pos, background: c.fill, color: c.text, borderColor: c.border }
+  return { ...pos, background: c?.fill ?? '#f1f5f9', color: c?.text ?? '#0f172a', borderColor: c?.border ?? '#cbd5e1' }
 }
+
 function lines(b) {
   const m = sch.masters
   const teacher = m.teachers[b.teacherId] ?? b.teacherId
@@ -89,8 +108,9 @@ function lines(b) {
 async function open(b) {
   selected.value = b
   await nextTick()
-  dlg.value.showModal()
+  dlg.value?.showModal()
 }
+
 function onDialogClick(e) {
   if (e.target === dlg.value) dlg.value.close()
 }
@@ -124,122 +144,257 @@ async function downloadImage() {
 </script>
 
 <template>
-  <div class="workflow-page workflow-page-wide">
-    <header class="workflow-heading">
-      <h1>ตารางสอน</h1>
-      <p>ดูตามกลุ่มเรียน ครู หรือห้อง แล้วเลือกแบบสีหรือแบบทางการ</p>
+  <main class="workflow-page workflow-page-wide space-y-5">
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div>
+        <div class="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-primary-700">
+          <CalendarDays class="size-4" aria-hidden="true" />
+          Timetable overview
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">ตารางสอน</h1>
+        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500 sm:text-base">
+          ดูตารางตามกลุ่มเรียน ครูผู้สอน หรือห้องเรียน พร้อมดาวน์โหลดและบันทึกตารางไว้ใช้งานภายหลัง
+        </p>
+      </div>
+      <span v-if="scheduleId" class="inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+        <span class="size-2 rounded-full bg-emerald-500"></span>
+        มีตารางสอนแล้ว
+      </span>
     </header>
-    <p v-if="isMock" class="rounded-xl bg-amber-50 px-4 py-2 text-amber-700" role="status">
-      โหมดจำลอง: ตารางนี้เป็นข้อมูลตัวอย่าง ไม่ใช่ผลจากตัวแก้ปัญหาจริง
-    </p>
 
-    <section v-if="!scheduleId" class="workflow-panel">
-      <p class="mt-2 text-slate-600">ยังไม่มีตารางสอน กรุณาจัดตารางสอนก่อน</p>
-      <RouterLink to="/generate" class="mt-4 inline-block rounded-lg bg-primary-700 px-4 py-2.5 font-semibold text-white hover:bg-primary-600">
-        ไปหน้าจัดตารางสอน
-      </RouterLink>
-      <SavedList v-if="!isMock" class="mt-4" title="ตารางสอนที่บันทึกไว้" :load="loadSaved" :open="job.open" />
+    <section v-if="isMock" class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+      <CircleAlert class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+      <div>
+        <p class="font-semibold">โหมดจำลอง</p>
+        <p class="mt-1 text-amber-800">ตารางนี้เป็นข้อมูลตัวอย่าง ไม่ใช่ผลจากตัวแก้ปัญหาจริง</p>
+      </div>
+    </section>
+
+    <section v-if="!scheduleId" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9">
+      <div class="mx-auto max-w-xl py-4 text-center">
+        <div class="mx-auto grid size-14 place-items-center rounded-2xl bg-primary-50 text-primary-700">
+          <CalendarDays class="size-7" aria-hidden="true" />
+        </div>
+        <h2 class="mt-4 text-xl font-bold text-slate-900">ยังไม่มีตารางสอน</h2>
+        <p class="mt-2 text-sm leading-6 text-slate-500">เริ่มจัดตารางสอนก่อน หรือเลือกเปิดตารางที่เคยบันทึกไว้ด้านล่าง</p>
+        <RouterLink to="/generate" class="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-800">
+          ไปหน้าจัดตารางสอน <ChevronRight class="size-4" aria-hidden="true" />
+        </RouterLink>
+      </div>
+      <div v-if="!isMock" class="mt-7 border-t border-slate-100 pt-6">
+        <div class="mb-4">
+          <h3 class="font-bold text-slate-900">ตารางสอนที่บันทึกไว้</h3>
+          <p class="mt-1 text-sm text-slate-500">เลือกตารางเดิมเพื่อกลับมาเปิดดูได้</p>
+        </div>
+        <SavedList title="เลือกตารางสอน" :load="loadSaved" :open="job.open" />
+      </div>
     </section>
 
     <template v-else>
-      <section class="workflow-panel">
-          <p v-if="sch.loading" class="mt-2 text-slate-600">กำลังโหลดตาราง…</p>
-        <p v-if="sch.error" role="alert" class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-red-700">{{ sch.error }}</p>
+      <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div v-if="sch.loading" class="flex items-center gap-3 py-6 text-sm text-slate-500" aria-live="polite">
+          <RefreshCw class="size-5 animate-spin" aria-hidden="true" />
+          กำลังโหลดข้อมูลตารางสอน…
+        </div>
 
-        <div v-if="sch.masters" class="mt-4 flex flex-wrap items-end gap-3">
-          <div class="flex flex-wrap gap-1" role="group" aria-label="ดูตาม">
-            <button v-for="k in KINDS" :key="k.id" :aria-pressed="kind === k.id"
-              class="rounded-lg px-3 py-2 text-sm font-semibold"
-              :class="kind === k.id ? 'bg-primary-700 text-white' : 'bg-slate-100 hover:bg-primary-50'"
-              @click="kind = k.id">{{ k.label }}</button>
-          </div>
-          <label class="min-w-0 basis-full text-sm sm:basis-auto sm:flex-1">
-            <span class="sr-only">เลือก{{ KINDS.find((k) => k.id === kind).label }}</span>
-            <select v-model="entityId" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
-              <option v-for="e in entities" :key="e.id" :value="e.id">{{ e.label }}</option>
-            </select>
-          </label>
-          <div class="flex gap-1" role="group" aria-label="รูปแบบ">
-            <button class="rounded-lg px-3 py-2 text-sm font-semibold" :aria-pressed="mode === 'color'"
-              :class="mode === 'color' ? 'bg-primary-700 text-white' : 'bg-slate-100 hover:bg-primary-50'" @click="mode = 'color'">สี</button>
-            <button class="rounded-lg px-3 py-2 text-sm font-semibold" :aria-pressed="mode === 'formal'"
-              :class="mode === 'formal' ? 'bg-primary-700 text-white' : 'bg-slate-100 hover:bg-primary-50'" @click="mode = 'formal'">ทางการ</button>
-          </div>
-          <button class="flex items-center gap-2 rounded-lg border border-primary-700 px-3 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50"
-            :disabled="!entityId || exporting" @click="downloadImage">
-            <Download class="size-4" aria-hidden="true" /> {{ exporting ? 'กำลังสร้างรูป…' : 'ดาวน์โหลดรูป' }}
+        <div v-else-if="sch.error" class="rounded-xl border border-red-200 bg-red-50 p-4" role="alert">
+          <p class="font-semibold text-red-800">โหลดตารางสอนไม่สำเร็จ</p>
+          <p class="mt-1 text-sm text-red-700">{{ sch.error }}</p>
+          <button type="button" class="mt-3 inline-flex items-center gap-2 rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100" @click="sch.load(scheduleId)">
+            <RefreshCw class="size-4" aria-hidden="true" /> ลองโหลดอีกครั้ง
           </button>
         </div>
-        <p v-if="imageError" role="alert" class="mt-2 text-red-700">{{ imageError }}</p>
-        <details v-if="sch.masters" class="mt-4 border-t border-slate-200 pt-4">
-          <summary class="mb-3 cursor-pointer font-semibold text-primary-900">บันทึกหรือเปิดตารางสอน</summary>
-          <SaveName label="ชื่อตารางสอน" :save="saveNamed" :current-id="scheduleId" />
-          <SavedList v-if="!isMock" class="mt-3" title="ตารางสอนที่บันทึกไว้" :load="loadSaved" :open="job.open"
-            :refresh-key="refreshKey" />
-        </details>
-      </section>
 
-      <section v-if="sch.masters && entityId" class="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <p class="mb-3 break-words px-2 text-sm font-semibold text-primary-900">{{ badge }}</p>
-        <div ref="wrap" class="min-w-[56rem] bg-white p-2" :class="mode === 'formal' ? 'font-formal text-black' : ''">
-          <div class="grid gap-px" :style="{ gridTemplateColumns: `5.5rem repeat(${periods.length}, minmax(0, 1fr))` }">
-            <div class="flex items-center px-2 py-1 text-sm font-semibold"
-              :class="mode === 'formal' ? 'border border-black' : 'rounded bg-slate-100'"
-              :style="{ gridRow: 1, gridColumn: 1 }">วันที่</div>
-            <div v-for="p in periods" :key="p" class="px-1 py-1 text-center text-xs font-semibold"
-              :class="mode === 'formal' ? 'border border-black' : 'rounded bg-slate-100'"
-              :style="{ gridRow: 1, gridColumn: col(p) }">
-              <template v-if="LUNCH.includes(p)">พักกลางวัน</template>
-              <template v-else>
-                {{ p }}
-                <span class="block font-normal text-slate-500" :class="mode === 'formal' ? '!text-black' : ''">
-                  {{ hhmm(times[p]?.start) }}–{{ hhmm(times[p]?.end) }}
-                </span>
-              </template>
+        <template v-else-if="sch.masters">
+          <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wider text-primary-700">เลือกมุมมองตาราง</p>
+              <h2 class="mt-1 text-lg font-bold text-slate-900">ต้องการดูตารางของใคร?</h2>
+              <p class="mt-1 text-sm text-slate-500">เลือกประเภทและชื่อที่ต้องการ ระบบจะแสดงตารางให้ทันที</p>
             </div>
 
-            <template v-for="(d, di) in DAY_TH" :key="d">
-              <div class="flex items-center px-2 py-2 text-sm font-semibold"
-                :class="mode === 'formal' ? 'border border-black' : 'rounded bg-slate-100'"
-                :style="{ gridRow: di + 2, gridColumn: 1 }">{{ d }}</div>
-              <div v-for="p in periods" :key="`${d}-${p}`" class="min-h-20"
-                :class="[mode === 'formal' ? 'border border-black' : 'rounded border border-slate-100', LUNCH.includes(p) ? 'bg-slate-200' : 'bg-white']"
-                :style="{ gridRow: di + 2, gridColumn: col(p) }"></div>
-            </template>
-
-            <button v-for="(b, i) in blocks" :key="i"
-              class="z-10 flex flex-col justify-center gap-0.5 overflow-hidden px-1.5 py-1 text-center text-xs leading-tight"
-              :class="mode === 'formal' ? 'border border-black bg-white' : 'rounded-lg border-2'"
-              :style="blockStyle(b)" @click="open(b)">
-              <template v-for="(l, li) in lines(b).filter(Boolean)" :key="li">
-                <span :class="li === 0 ? 'font-bold' : ''" class="break-words">{{ l }}</span>
-              </template>
-            </button>
+            <div class="flex flex-wrap gap-2" role="group" aria-label="ดูตารางตามประเภท">
+              <button v-for="k in KINDS" :key="k.id" type="button" :aria-pressed="kind === k.id"
+                class="inline-flex min-h-10 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition"
+                :class="kind === k.id ? 'border-primary-700 bg-primary-700 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-600 hover:border-primary-300 hover:bg-primary-50'"
+                @click="kind = k.id">
+                <component :is="k.icon" class="size-4" aria-hidden="true" />
+                {{ k.label }}
+              </button>
+            </div>
           </div>
+
+          <div class="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+            <label class="block min-w-0 text-sm font-semibold text-slate-700">
+              เลือก{{ currentKind.label }}
+              <select v-model="entityId" class="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-800 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-100">
+                <option v-for="e in entities" :key="e.id" :value="e.id">{{ e.label }}</option>
+              </select>
+            </label>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-xl bg-slate-100 p-1" role="group" aria-label="รูปแบบตาราง">
+                <button type="button" class="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition"
+                  :aria-pressed="mode === 'color'"
+                  :class="mode === 'color' ? 'bg-white text-primary-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
+                  @click="mode = 'color'">
+                  <Palette class="size-4" aria-hidden="true" /> แบบสี
+                </button>
+                <button type="button" class="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition"
+                  :aria-pressed="mode === 'formal'"
+                  :class="mode === 'formal' ? 'bg-white text-primary-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
+                  @click="mode = 'formal'">
+                  <FileText class="size-4" aria-hidden="true" /> ทางการ
+                </button>
+              </div>
+              <button type="button" class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-40"
+                :disabled="!entityId || exporting || !sch.masters" @click="downloadImage">
+                <Download class="size-4" aria-hidden="true" />
+                {{ exporting ? 'กำลังสร้างรูป…' : 'ดาวน์โหลดรูป' }}
+              </button>
+            </div>
+          </div>
+
+          <div class="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
+            <div class="rounded-xl bg-slate-50 p-3 sm:p-4">
+              <div class="flex items-center gap-2 text-slate-500">
+                <BookOpen class="size-4" aria-hidden="true" />
+                <span class="text-xs font-medium sm:text-sm">รายการเรียน</span>
+              </div>
+              <p class="mt-2 text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{{ viewCells.length }}</p>
+            </div>
+            <div class="rounded-xl bg-slate-50 p-3 sm:p-4">
+              <div class="flex items-center gap-2 text-slate-500">
+                <Clock3 class="size-4" aria-hidden="true" />
+                <span class="text-xs font-medium sm:text-sm">ช่วงเวลา</span>
+              </div>
+              <p class="mt-2 text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{{ blocks.length }}</p>
+            </div>
+            <div class="rounded-xl bg-slate-50 p-3 sm:p-4">
+              <div class="flex items-center gap-2 text-slate-500">
+                <CalendarDays class="size-4" aria-hidden="true" />
+                <span class="text-xs font-medium sm:text-sm">วันที่มีเรียน</span>
+              </div>
+              <p class="mt-2 text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{{ dayCount }} <span class="text-xs font-medium text-slate-500">วัน</span></p>
+            </div>
+          </div>
+
+          <div class="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0">
+              <p class="text-xs font-medium text-slate-500">กำลังแสดงตารางของ</p>
+              <p class="mt-0.5 break-words font-bold text-primary-900">{{ badge }}</p>
+            </div>
+            <p class="text-xs text-slate-400">เลือกช่องเรียนเพื่อดูรายละเอียดวิชา ครู ห้อง และเวลา</p>
+          </div>
+        </template>
+      </section>
+
+      <section v-if="sch.masters && entityId" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
+          <div>
+            <h2 class="font-bold text-slate-900">ตารางเรียนรายสัปดาห์</h2>
+            <p class="mt-0.5 text-xs text-slate-500">{{ badge }} · {{ subjectCount }} วิชา</p>
+          </div>
+          <span class="rounded-lg bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-800">
+            {{ mode === 'color' ? 'แยกสีตามวิชา' : 'รูปแบบขาวดำสำหรับพิมพ์' }}
+          </span>
+        </div>
+
+        <div class="overflow-x-auto p-3 sm:p-5">
+          <div ref="wrap" class="min-w-[56rem] bg-white p-2 sm:p-3" :class="mode === 'formal' ? 'font-formal text-black' : ''">
+            <div class="grid gap-1" :style="{ gridTemplateColumns: `5.5rem repeat(${periods.length}, minmax(0, 1fr))` }">
+              <div class="flex min-h-10 items-center px-2 text-sm font-bold"
+                :class="mode === 'formal' ? 'border border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
+                :style="{ gridRow: 1, gridColumn: 1 }">วัน</div>
+              <div v-for="p in periods" :key="p" class="flex min-h-10 flex-col items-center justify-center px-1 py-1 text-center text-xs font-bold"
+                :class="mode === 'formal' ? 'border border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
+                :style="{ gridRow: 1, gridColumn: col(p) }">
+                <template v-if="LUNCH.includes(p)">พักกลางวัน</template>
+                <template v-else>
+                  <span>คาบ {{ p }}</span>
+                  <span class="mt-0.5 font-normal text-slate-500" :class="mode === 'formal' ? '!text-black' : ''">
+                    {{ hhmm(times[p]?.start) }}–{{ hhmm(times[p]?.end) }}
+                  </span>
+                </template>
+              </div>
+
+              <template v-for="(d, di) in DAY_TH" :key="d">
+                <div class="flex min-h-20 items-center px-2 text-sm font-bold"
+                  :class="mode === 'formal' ? 'border border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
+                  :style="{ gridRow: di + 2, gridColumn: 1 }">{{ d }}</div>
+                <div v-for="p in periods" :key="`${d}-${p}`" class="min-h-20"
+                  :class="[mode === 'formal' ? 'border border-black' : 'rounded-lg border border-slate-100', LUNCH.includes(p) ? 'bg-slate-100' : 'bg-white']"
+                  :style="{ gridRow: di + 2, gridColumn: col(p) }"></div>
+              </template>
+
+              <button v-for="(b, i) in blocks" :key="i" type="button"
+                class="z-10 flex min-h-20 flex-col justify-center gap-1 overflow-hidden px-1.5 py-1.5 text-center text-xs leading-tight transition hover:brightness-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-700"
+                :class="mode === 'formal' ? 'border border-black bg-white' : 'rounded-lg border-2 shadow-sm'"
+                :style="blockStyle(b)" :aria-label="`${b.subjectId}, ${DAY_TH[b.day]}, ${hhmm(b.start)} ถึง ${hhmm(b.end)}`"
+                @click="open(b)">
+                <template v-for="(line, li) in lines(b).filter(Boolean)" :key="li">
+                  <span :class="li === 0 ? 'font-bold' : 'opacity-80'" class="break-words">{{ line }}</span>
+                </template>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="!viewCells.length" class="border-t border-slate-100 px-5 py-8 text-center">
+          <p class="font-semibold text-slate-700">ไม่พบรายการเรียน</p>
+          <p class="mt-1 text-sm text-slate-500">ไม่มีข้อมูลตารางสำหรับรายการที่เลือก</p>
+        </div>
+      </section>
+
+      <section v-if="sch.masters" class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-slate-900">บันทึกและเปิดตารางสอน</h2>
+            <p class="mt-1 text-sm text-slate-500">ตั้งชื่อเพื่อเก็บตารางนี้ไว้ และเปิดใช้งานอีกครั้งได้ภายหลัง</p>
+          </div>
+          <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">จัดการข้อมูลตาราง</span>
+        </div>
+        <div class="mt-4 rounded-xl bg-slate-50 p-3 sm:p-4">
+          <SaveName label="ชื่อตารางสอน" :save="saveNamed" :current-id="scheduleId" />
+        </div>
+        <div v-if="!isMock" class="mt-4 border-t border-slate-100 pt-4">
+          <SavedList title="ตารางสอนที่บันทึกไว้" :load="loadSaved" :open="job.open" :refresh-key="refreshKey" />
         </div>
       </section>
     </template>
 
-    <dialog ref="dlg" aria-labelledby="timetable-lesson-title" class="m-auto w-[min(92vw,28rem)] rounded-2xl p-0 shadow-xl backdrop:bg-black/40" @click="onDialogClick" @close="selected = null">
-      <div v-if="selected" class="space-y-3 p-5">
-        <h2 id="timetable-lesson-title" class="text-xl font-bold">{{ selected.subjectId }}</h2>
-        <p class="text-slate-700">{{ sch.masters.subjects[selected.subjectId] }}</p>
-        <dl class="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-1 text-sm">
-          <dt class="text-slate-500">กลุ่มเรียน</dt>
-          <dd>{{ selected.groupIds.map((g) => `${g} ${sch.masters.groups[g] ?? ''}`.trim()).join(', ') }}</dd>
-          <dt class="text-slate-500">ครู</dt>
-          <dd>{{ sch.masters.teachers[selected.teacherId] ?? selected.teacherId }}</dd>
-          <dt class="text-slate-500">ห้อง</dt>
-          <dd>{{ selected.roomId ? `${selected.roomId} ${sch.masters.rooms[selected.roomId] ?? ''}` : 'ไม่ใช้ห้อง' }}</dd>
-          <dt class="text-slate-500">วัน</dt>
-          <dd>{{ DAY_TH[selected.day] }}</dd>
-          <dt class="text-slate-500">เวลา</dt>
-          <dd>{{ hhmm(selected.start) }}–{{ hhmm(selected.end) }}</dd>
-          <dt class="text-slate-500">จำนวนคาบ</dt>
-          <dd>{{ selected.span }} คาบ (คาบ {{ selected.startPeriod }}{{ selected.span > 1 ? `–${selected.endPeriod}` : '' }})</dd>
-        </dl>
-        <button autofocus class="rounded-lg bg-primary-700 px-4 py-2 font-semibold text-white hover:bg-primary-600" @click="dlg.close()">ปิด</button>
+    <dialog ref="dlg" aria-labelledby="timetable-lesson-title"
+      class="m-auto w-[min(92vw,30rem)] rounded-2xl border border-slate-200 p-0 shadow-2xl backdrop:bg-black/40"
+      @click="onDialogClick" @close="selected = null">
+      <div v-if="selected" class="overflow-hidden">
+        <div class="flex items-start justify-between gap-4 bg-primary-800 p-5 text-white">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-primary-100">รายละเอียดคาบเรียน</p>
+            <h2 id="timetable-lesson-title" class="mt-1 text-xl font-bold">{{ selected.subjectId }}</h2>
+            <p class="mt-1 text-sm text-primary-100">{{ sch.masters.subjects[selected.subjectId] }}</p>
+          </div>
+          <button type="button" class="grid size-9 shrink-0 place-items-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white" aria-label="ปิดหน้าต่าง" @click="dlg.close()">
+            <X class="size-5" aria-hidden="true" />
+          </button>
+        </div>
+        <div class="p-5">
+          <dl class="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-3 text-sm">
+            <dt class="text-slate-500">กลุ่มเรียน</dt>
+            <dd class="font-medium text-slate-800">{{ selected.groupIds.map((g) => `${g} ${sch.masters.groups[g] ?? ''}`.trim()).join(', ') }}</dd>
+            <dt class="text-slate-500">ครูผู้สอน</dt>
+            <dd class="font-medium text-slate-800">{{ sch.masters.teachers[selected.teacherId] ?? selected.teacherId }}</dd>
+            <dt class="text-slate-500">ห้องเรียน</dt>
+            <dd class="font-medium text-slate-800">{{ selected.roomId ? `${selected.roomId} ${sch.masters.rooms[selected.roomId] ?? ''}` : 'ไม่ใช้ห้อง' }}</dd>
+            <dt class="text-slate-500">วัน</dt>
+            <dd class="font-medium text-slate-800">{{ DAY_TH[selected.day] }}</dd>
+            <dt class="text-slate-500">เวลา</dt>
+            <dd class="font-medium text-slate-800">{{ hhmm(selected.start) }}–{{ hhmm(selected.end) }}</dd>
+            <dt class="text-slate-500">จำนวนคาบ</dt>
+            <dd class="font-medium text-slate-800">{{ selected.span }} คาบ (คาบ {{ selected.startPeriod }}{{ selected.span > 1 ? `–${selected.endPeriod}` : '' }})</dd>
+          </dl>
+          <button autofocus type="button" class="mt-5 min-h-10 w-full rounded-xl bg-primary-700 px-4 py-2 font-semibold text-white transition hover:bg-primary-800" @click="dlg.close()">ปิดรายละเอียด</button>
+        </div>
       </div>
     </dialog>
-  </div>
+  </main>
 </template>
