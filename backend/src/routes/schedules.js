@@ -158,6 +158,7 @@ export function createSchedulesRouter(store) {
           solverStatus: schedule.solverStatus,
           elapsedMs: schedule.elapsedMs,
           totalRows: (schedule.rows || []).length,
+          latePeriodNotices: schedule.latePeriodNotices || [],
           validation: schedule.validation,
           exportedAt: new Date().toISOString(),
         })
