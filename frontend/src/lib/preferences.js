@@ -15,6 +15,10 @@ export const theme = ref(readStorage(STORAGE_THEME, 'light') === 'dark' ? 'dark'
 export const locale = ref(readStorage(STORAGE_LOCALE, 'th') === 'en' ? 'en' : 'th')
 
 const en = {
+  'กรุณากรอกชื่ออย่างน้อย 2 ตัวอักษร': 'Enter a name with at least 2 characters.',
+  'กรุณากรอกอีเมลให้ถูกต้อง': 'Enter a valid email address.',
+  'กรุณากรอกรหัสผ่าน': 'Enter your password.',
+  'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร': 'Use at least 6 characters for your password.',
   'กรองตารางตามเงื่อนไข': 'Filter by scheduling rule',
   'เลือกได้หลายเงื่อนไข ตารางจะแสดงคาบที่ตรงอย่างน้อยหนึ่งเงื่อนไข': 'Select one or more rules to show periods that match any selected rule.',
   'ดูช่วงประชุมหัวหน้าได้ในมุมมองครูผู้สอน โดยเลือกครูที่เป็นหัวหน้า': 'To see the department head meeting, switch to Teacher view and choose a department head.',
@@ -647,7 +651,7 @@ const dynamic = [
   [/^คาบ (\d+)$/, 'Period $1'],
 ]
 
-function translateText(value) {
+export function translateText(value) {
   if (locale.value !== 'en' || !value) return value
   const trimmed = value.trim()
   if (Object.prototype.hasOwnProperty.call(en, trimmed)) {

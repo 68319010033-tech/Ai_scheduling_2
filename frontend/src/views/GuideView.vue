@@ -101,10 +101,6 @@ const requiredColumns = (type) => type.required.join(', ')
   <main class="mx-auto w-full max-w-[1500px] space-y-7 pb-10">
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <div class="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-primary-700">
-          <BookOpen class="size-4" aria-hidden="true" />
-          Help center
-        </div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">คู่มือการใช้งาน</h1>
         <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-500 sm:text-base">
           เรียนรู้วิธีใช้งาน AI Scheduling ตั้งแต่เตรียมไฟล์ข้อมูล ตรวจสอบเงื่อนไข ไปจนถึงดาวน์โหลดตารางสอน
@@ -167,7 +163,7 @@ const requiredColumns = (type) => type.required.join(', ')
       </aside>
 
       <div class="min-w-0 space-y-6">
-        <section id="workflow" class="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <section id="workflow" class="scroll-mt-20 lg:scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div class="flex items-start gap-3">
             <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-primary-50 text-primary-700"><ClipboardCheck class="size-5" aria-hidden="true" /></span>
             <div>
@@ -190,7 +186,7 @@ const requiredColumns = (type) => type.required.join(', ')
           </ol>
         </section>
 
-        <section id="files" class="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <section id="files" class="scroll-mt-20 lg:scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div class="flex items-start gap-3">
             <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-sky-50 text-sky-700"><FileSpreadsheet class="size-5" aria-hidden="true" /></span>
             <div>
@@ -222,7 +218,7 @@ const requiredColumns = (type) => type.required.join(', ')
           <p class="mt-3 text-xs leading-5 text-slate-500">หมายเหตุ: คอลัมน์ข้างต้นเป็นคอลัมน์ที่กำหนดเป็น required ในระบบ ส่วนข้อมูลบางประเภทอาจมีคอลัมน์เพิ่มเติมตามรูปแบบที่ใช้งาน</p>
         </section>
 
-        <section id="upload" class="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <section id="upload" class="scroll-mt-20 lg:scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div class="flex items-start gap-3">
             <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><Upload class="size-5" aria-hidden="true" /></span>
             <div>
@@ -246,7 +242,7 @@ const requiredColumns = (type) => type.required.join(', ')
           <RouterLink to="/upload" class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-primary-700 hover:underline">เปิดหน้านำเข้าข้อมูล <ArrowRight class="size-4" aria-hidden="true" /></RouterLink>
         </section>
 
-        <section id="validate" class="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <section id="validate" class="scroll-mt-20 lg:scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div class="flex items-start gap-3">
             <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700"><Search class="size-5" aria-hidden="true" /></span>
             <div>
@@ -280,7 +276,7 @@ const requiredColumns = (type) => type.required.join(', ')
           <RouterLink to="/validate" class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-primary-700 hover:underline">เปิดหน้าตรวจสอบข้อมูล <ArrowRight class="size-4" aria-hidden="true" /></RouterLink>
         </section>
 
-        <section id="generate" class="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <section id="generate" class="scroll-mt-20 lg:scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div class="flex items-start gap-3">
             <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-violet-50 text-violet-700"><Cpu class="size-5" aria-hidden="true" /></span>
             <div>
@@ -303,7 +299,7 @@ const requiredColumns = (type) => type.required.join(', ')
           <RouterLink to="/generate" class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-primary-700 hover:underline">เปิดหน้าจัดตารางสอน <ArrowRight class="size-4" aria-hidden="true" /></RouterLink>
         </section>
 
-        <section id="timetable" class="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <section id="timetable" class="scroll-mt-20 lg:scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div class="flex items-start gap-3">
             <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700"><CalendarDays class="size-5" aria-hidden="true" /></span>
             <div>
@@ -322,7 +318,7 @@ const requiredColumns = (type) => type.required.join(', ')
           <RouterLink to="/timetable" class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-primary-700 hover:underline">เปิดหน้าตารางสอน <ArrowRight class="size-4" aria-hidden="true" /></RouterLink>
         </section>
 
-        <section id="export" class="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <section id="export" class="scroll-mt-20 lg:scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div class="flex items-start gap-3">
             <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-700"><Download class="size-5" aria-hidden="true" /></span>
             <div>
@@ -357,7 +353,7 @@ const requiredColumns = (type) => type.required.join(', ')
           <RouterLink to="/export" class="mt-4 inline-flex items-center gap-2 text-sm font-bold text-primary-700 hover:underline">เปิดหน้าส่งออกผลลัพธ์ <ArrowRight class="size-4" aria-hidden="true" /></RouterLink>
         </section>
 
-        <section id="faq" class="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <section id="faq" class="scroll-mt-20 lg:scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div class="flex items-start gap-3">
             <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700"><Lightbulb class="size-5" aria-hidden="true" /></span>
             <div>

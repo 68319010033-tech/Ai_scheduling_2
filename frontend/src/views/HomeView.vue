@@ -98,10 +98,6 @@ onMounted(checkHealth)
   <div class="mx-auto w-full max-w-[1600px] space-y-6 lg:space-y-8">
     <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <div class="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-primary-700">
-          <span class="size-1.5 rounded-full bg-primary-600"></span>
-          Workspace overview
-        </div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl lg:text-4xl">
           ภาพรวมระบบจัดตารางสอน
         </h1>

@@ -97,12 +97,18 @@
 
 <script setup>
 import { CalendarDays, FileDown, LoaderCircle, ShieldCheck, Sparkles } from '@lucide/vue'
+import { watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { routeAssetFailed } from './router'
-import { locale } from './lib/preferences'
+import { locale, translateText } from './lib/preferences'
 import PreferencesMenu from './components/PreferencesMenu.vue'
 
 const route = useRoute()
+watchEffect(() => {
+  const title = route.path === '/register' ? 'สมัครสมาชิก'
+    : route.path === '/forgot-password' ? 'ลืมรหัสผ่าน' : route.meta.title
+  document.title = title ? translateText(title) + ' · AI Scheduling' : 'AI Scheduling'
+})
 const reloadPage = () => window.location.reload()
 </script>
 

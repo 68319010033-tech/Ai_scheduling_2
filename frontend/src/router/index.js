@@ -7,6 +7,11 @@ import { useDatasetStore } from '../stores/dataset'
 
 const router = createRouter({
     history: createWebHistory(),
+    scrollBehavior(to, from, savedPosition) {
+        if (savedPosition) return savedPosition
+        if (to.hash) return { el: to.hash }
+        if (to.path !== from.path) return { top: 0 }
+    },
     routes: [
         { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), alias: ['/register', '/forgot-password'], meta: { public: true, title: 'เข้าสู่ระบบ' } },
         { path: '/reset-password', name: 'reset-password', component: () => import('../views/ResetPasswordView.vue'), meta: { public: true, title: 'ตั้งรหัสผ่านใหม่' } },

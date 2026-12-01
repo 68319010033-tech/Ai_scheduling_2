@@ -67,7 +67,7 @@ async function submit() {
           <div>
             <label for="pw" class="block font-medium text-slate-800">รหัสผ่านใหม่</label>
             <div class="relative">
-              <input id="pw" v-model="password" :type="show ? 'text' : 'password'" autocomplete="new-password"
+              <input :aria-invalid="!!pwError" aria-describedby="new-password-hint" id="pw" v-model="password" :type="show ? 'text' : 'password'" autocomplete="new-password"
                 :class="pwError ? 'border-red-500' : 'border-slate-300'"
                 class="mt-1 w-full rounded-lg border px-3 py-2.5 pr-11" />
               <button type="button" @click="show = !show"
@@ -76,16 +76,16 @@ async function submit() {
                 <EyeOff v-if="show" class="size-5" /><Eye v-else class="size-5" />
               </button>
             </div>
-            <p v-if="pwError" class="mt-1 text-sm text-red-700">{{ pwError }}</p>
-            <p v-else class="mt-1 text-sm text-slate-500">อย่างน้อย 8 ตัวอักษร</p>
+            <p id="new-password-hint" v-if="pwError" class="mt-1 text-sm text-red-700">{{ pwError }}</p>
+            <p v-else id="new-password-hint" class="mt-1 text-sm text-slate-500">อย่างน้อย 8 ตัวอักษร</p>
           </div>
 
           <div>
             <label for="pw2" class="block font-medium text-slate-800">ยืนยันรหัสผ่านใหม่</label>
-            <input id="pw2" v-model="confirm" :type="show ? 'text' : 'password'" autocomplete="new-password"
+            <input :aria-invalid="!!mismatch" :aria-describedby="mismatch ? 'password-mismatch' : undefined" id="pw2" v-model="confirm" :type="show ? 'text' : 'password'" autocomplete="new-password"
               :class="mismatch ? 'border-red-500' : 'border-slate-300'"
               class="mt-1 w-full rounded-lg border px-3 py-2.5" />
-            <p v-if="mismatch" class="mt-1 text-sm text-red-700">รหัสผ่านไม่ตรงกัน</p>
+            <p id="password-mismatch" v-if="mismatch" class="mt-1 text-sm text-red-700">รหัสผ่านไม่ตรงกัน</p>
           </div>
 
           <p v-if="error" role="alert" class="rounded-lg bg-red-50 px-3 py-2 text-red-700">

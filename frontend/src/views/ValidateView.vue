@@ -193,10 +193,6 @@ function selectIssueFilter(value) {
     <ConfirmDialog ref="confirmation" />
 
     <header class="space-y-2">
-      <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-primary-700">
-        <span class="size-1.5 rounded-full bg-primary-600"></span>
-        Data quality
-      </div>
       <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">ตรวจสอบและแก้ไขข้อมูล</h1>
       <p class="max-w-3xl text-sm leading-6 text-slate-500 sm:text-base">
         ตรวจดูข้อผิดพลาดจากไฟล์ต้นทาง แก้ไขในตาราง แล้วบันทึกชุดข้อมูลก่อนเริ่มจัดตารางสอน

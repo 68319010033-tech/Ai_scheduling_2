@@ -70,14 +70,14 @@ watch(open, async (visible) => {
 <template>
   <!-- Desktop rail -->
   <aside
-    class="group fixed inset-y-0 left-0 z-30 hidden w-[76px] flex-col overflow-y-auto border-r border-slate-200 bg-white shadow-sm transition-[width] duration-300 ease-in-out hover:w-60 lg:flex"
+    class="group fixed inset-y-0 left-0 z-30 hidden w-[76px] flex-col overflow-y-auto border-r border-slate-200 bg-white shadow-sm transition-[width] duration-300 ease-in-out hover:w-60 focus-within:w-60 lg:flex"
     aria-label="เมนูหลัก"
   >
     <RouterLink to="/" class="mb-5 flex h-12 shrink-0 items-center gap-3 overflow-hidden px-3 pt-4">
       <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-700 text-white">
         <GraduationCap class="size-6" aria-hidden="true" />
       </span>
-      <span class="whitespace-nowrap text-sm font-bold text-primary-900 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+      <span class="whitespace-nowrap text-sm font-bold text-primary-900 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">
         AI Scheduling
       </span>
     </RouterLink>
@@ -91,20 +91,20 @@ watch(open, async (visible) => {
             ? 'bg-primary-50 text-primary-900'
             : 'text-slate-700 hover:bg-primary-50'">
           <component :is="item.icon" class="size-5 shrink-0" />
-          <span class="whitespace-nowrap text-sm opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+          <span class="whitespace-nowrap text-sm opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">
             {{ item.label }}
           </span>
         </a>
       </RouterLink>
     </nav>
     <div v-if="auth.user" class="border-t border-slate-200 p-3 text-sm">
-      <p class="truncate px-3 pb-1 text-slate-600 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+      <p class="truncate px-3 pb-1 text-slate-600 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">
         {{ auth.user.name || auth.user.email }}
       </p>
       <button type="button" aria-label="ออกจากระบบ" :disabled="leaving" @click="logout"
         class="flex h-12 w-full items-center gap-3 overflow-hidden rounded-xl px-3 font-medium text-slate-700 transition hover:bg-primary-50 disabled:opacity-40">
         <LogOut class="size-5 shrink-0" />
-        <span class="whitespace-nowrap text-sm opacity-0 transition-opacity duration-200 group-hover:opacity-100">ออกจากระบบ</span>
+        <span class="whitespace-nowrap text-sm opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">ออกจากระบบ</span>
       </button>
       <p v-if="logoutError" role="alert" class="break-words px-1 text-xs text-red-700">{{ logoutError }}</p>
     </div>
@@ -112,12 +112,12 @@ watch(open, async (visible) => {
 
   <!-- Mobile top bar -->
   <header class="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:hidden">
-    <button ref="trigger" type="button" class="rounded-lg p-2 hover:bg-primary-50" aria-label="เปิดเมนู"
+    <button ref="trigger" type="button" class="grid size-11 place-items-center rounded-lg hover:bg-primary-50" aria-label="เปิดเมนู"
       :aria-expanded="open" aria-controls="mobile-navigation" @click="open = true">
       <Menu class="size-6" />
     </button>
     <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-700 text-white"><GraduationCap class="size-6" aria-hidden="true" /></span>
-    <span class="font-bold text-primary-900">AI Scheduling</span>
+    <span class="truncate font-bold text-primary-900">{{ route.meta.title }}</span>
   </header>
 
   <!-- Mobile drawer -->
@@ -130,7 +130,7 @@ watch(open, async (visible) => {
       <nav class="space-y-1">
         <RouterLink v-for="item in items" :key="item.to" :to="item.to" custom
           v-slot="{ href, navigate, isActive, isExactActive }">
-          <a :href="href" @click="navigate"
+          <a :href="href" @click="(event) => { navigate(event); if (isExactActive) closeDrawer() }"
             :aria-current="(item.to === '/' ? isExactActive : isActive) ? 'page' : undefined"
             class="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium"
             :class="(item.to === '/' ? isExactActive : isActive) ? 'bg-primary-50 text-primary-900' : 'text-slate-700 hover:bg-primary-50'">
@@ -152,7 +152,7 @@ watch(open, async (visible) => {
     </div>
   </div>
 
-  <main class="px-4 pb-8 pt-20 sm:px-6 lg:ml-[76px] lg:pt-8">
+  <main class="px-4 pb-8 pt-20 sm:px-6 lg:ml-[76px] lg:pt-20">
     <RouterView />
   </main>
 </template>

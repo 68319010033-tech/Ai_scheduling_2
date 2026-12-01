@@ -107,10 +107,6 @@ async function run() {
 <template>
   <main class="mx-auto w-full max-w-[1500px] space-y-6 pb-10">
     <header class="space-y-2">
-      <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-primary-700">
-        <span class="size-1.5 rounded-full bg-primary-600"></span>
-        Schedule generator
-      </div>
       <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">จัดตารางสอน</h1>
       <p class="max-w-3xl text-sm leading-6 text-slate-500 sm:text-base">
         กำหนดกฎและเงื่อนไขที่ต้องการ จากนั้นให้ระบบคำนวณตารางสอนให้อัตโนมัติ

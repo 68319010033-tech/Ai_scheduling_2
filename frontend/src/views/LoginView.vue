@@ -10,7 +10,7 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
-const mode = ref(route.path === '/register' ? 'register' : route.path === '/forgot-password' ? 'forgot' : 'login')
+const mode = computed(() => route.path === '/register' ? 'register' : route.path === '/forgot-password' ? 'forgot' : 'login')
 const notice = ref('')
 const form = reactive({ name: '', email: '', password: '' })
 const errors = reactive({ name: '', email: '', password: '' })
@@ -26,11 +26,16 @@ const isForgot = computed(() => mode.value === 'forgot')
 const title = computed(() => ({ login: 'เข้าสู่ระบบ', register: 'สมัครสมาชิก', forgot: 'ลืมรหัสผ่าน' })[mode.value])
 
 function setMode(m) {
-  mode.value = m
+  const path = { login: '/login', register: '/register', forgot: '/forgot-password' }[m]
+  router.push({ path, query: route.query })
+}
+watch(mode, () => {
+  showPassword.value = false
+  form.password = ''
   error.value = ''
   notice.value = ''
   Object.assign(errors, { name: '', email: '', password: '' })
-}
+})
 function check() {
   errors.name = isRegister.value && form.name.trim().length < 2 ? 'กรุณากรอกชื่ออย่างน้อย 2 ตัวอักษร' : ''
   errors.email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) ? '' : 'กรุณากรอกอีเมลให้ถูกต้อง'
@@ -73,8 +78,13 @@ async function sendReset() {
     busy.value = false
   }
 }
-function submit() {
-  if (!check()) return
+async function submit(event) {
+  if (!check()) {
+    const element = event.currentTarget
+    await nextTick()
+    element.querySelector('[aria-invalid="true"]')?.focus()
+    return
+  }
   if (isForgot.value) return sendReset()
   const body = { email: form.email.trim(), password: form.password }
   run(() => (isRegister.value ? auth.register({ name: form.name.trim(), ...body }) : auth.login(body)))

@@ -225,10 +225,6 @@ async function downloadImage() {
   <main class="workflow-page workflow-page-wide space-y-5">
     <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <div class="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-primary-700">
-          <CalendarDays class="size-4" aria-hidden="true" />
-          Timetable overview
-        </div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">ตารางสอน</h1>
         <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500 sm:text-base">
           ดูตารางตามกลุ่มเรียน ครูผู้สอน หรือห้องเรียน พร้อมดาวน์โหลดและบันทึกตารางไว้ใช้งานภายหลัง

@@ -110,10 +110,6 @@ const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounde
   <main class="workflow-page workflow-page-wide space-y-5 sm:space-y-6">
     <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <div class="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-primary-700">
-          <FileText class="size-4" aria-hidden="true" />
-          Export center
-        </div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">ส่งออกผลลัพธ์</h1>
         <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500 sm:text-base">
           ตรวจสอบความถูกต้องของตารางก่อนดาวน์โหลด เลือกรูปแบบไฟล์ที่เหมาะกับการใช้งานได้จากหน้านี้
