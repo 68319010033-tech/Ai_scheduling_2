@@ -1,4 +1,5 @@
 <script setup>
+import { locale } from "../lib/preferences"
 import ConfirmDialog from './ConfirmDialog.vue'
 import { onMounted, ref, watch } from 'vue'
 
@@ -43,7 +44,7 @@ async function onRemove() {
     await refresh()
   })
 }
-const when = (v) => (v ? new Date(v).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }) : '')
+const when = (v) => (v ? new Date(v).toLocaleString(locale.value, { dateStyle: 'medium', timeStyle: 'short' }) : '')
 
 onMounted(() => run(refresh))
 watch(() => props.refreshKey, () => run(refresh))

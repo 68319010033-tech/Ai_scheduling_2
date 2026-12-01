@@ -111,10 +111,19 @@ const dayCount = computed(() => new Set(viewCells.value.map((c) => c.day).filter
 const lateNotice = computed(() => {
   if (kind.value !== 'group') return ''
   const notice = sch.latePeriodNotices.find((item) => String(item.group_id) === entityId.value)
-  if (!notice || locale.value !== 'en') return notice?.message ?? ''
+  if (!notice || locale.value === 'th') return notice?.message ?? ''
   const group = notice.group_name && notice.group_name !== notice.group_id
     ? `${notice.group_id} (${notice.group_name})`
     : notice.group_id
+  if (locale.value === 'zh-CN') {
+    const periods = [[11, notice.p11Count], [12, notice.p12Count]]
+      .filter(([, count]) => count > 0).map(([period, count]) => `第${period}节 × ${count}`).join('、')
+    const reason = notice.reasonCode === 'EXCEEDS_P10_WEEKLY_CAPACITY'
+      ? `该班每周有 ${notice.totalPeriods} 节课，超出扣除午休后前十节的可用课时。`
+      : notice.reasonCode === 'AVOID_CONFLICT_OR_CONTIGUOUS_BLOCK'
+        ? '这样安排可避免教师或教室冲突，并保持连续授课。' : ''
+    return `班级 ${group} 使用了较晚的时段${periods ? '（' + periods + '）' : ''}。${reason}`
+  }
   const usage = [
     notice.p11Count > 0 ? `Period 11 × ${notice.p11Count}` : '',
     notice.p12Count > 0 ? `Period 12 × ${notice.p12Count}` : '',

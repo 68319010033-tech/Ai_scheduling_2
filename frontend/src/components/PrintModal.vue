@@ -1,4 +1,5 @@
 <script setup>
+import { locale, translateText } from "../lib/preferences"
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { Printer, X } from '@lucide/vue'
 import { useScheduleSource } from '../lib/exportSource'
@@ -98,7 +99,7 @@ async function printNow() {
     const orient = layout.value === 'portrait' ? 'portrait' : 'landscape'
     doc.open()
     doc.write(
-      `<!doctype html><html lang="th"><head><meta charset="utf-8"><title>ตารางเรียน</title>` +
+      `<!doctype html><html lang="${locale.value}"><head><meta charset="utf-8"><title>${translateText('ตารางสอน')}</title>` +
         `<link rel="stylesheet" href="${FONT_URL}">` +
         `<style>@page{size:A4 ${orient};margin:10mm}html,body{margin:0;background:#fff}${sheetCss}</style>` +
         `</head><body>${area.value.innerHTML}</body></html>`,

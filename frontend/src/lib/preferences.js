@@ -1,5 +1,7 @@
 import { computed, ref, watch } from 'vue'
 
+import zh from './zh-CN.json'
+
 const STORAGE_THEME = 'ai-scheduling-theme-v1'
 const STORAGE_LOCALE = 'ai-scheduling-locale-v1'
 
@@ -12,7 +14,8 @@ function readStorage(key, fallback) {
 }
 
 export const theme = ref(readStorage(STORAGE_THEME, 'light') === 'dark' ? 'dark' : 'light')
-export const locale = ref(readStorage(STORAGE_LOCALE, 'th') === 'en' ? 'en' : 'th')
+const supportedLocale = (value) => ['th', 'en', 'zh-CN'].includes(value) ? value : 'th'
+export const locale = ref(supportedLocale(readStorage(STORAGE_LOCALE, 'th')))
 
 const en = {
   'กรุณากรอกชื่ออย่างน้อย 2 ตัวอักษร': 'Enter a name with at least 2 characters.',
@@ -629,43 +632,53 @@ const en = {
 const phrases = Object.keys(en).sort((a, b) => b.length - a.length)
 
 const dynamic = [
-  [/^ตรวจแล้ว (\d+) จาก (\d+) ไฟล์ · คลิกรายการปัญหาด้านล่างเพื่อไปยังตำแหน่งที่ต้องแก้$/, 'Checked $1 of $2 files. Select an issue below to jump to the relevant field.'],
-  [/^ไม่พบข้อผิดพลาด แต่ยังมีคำเตือน (\d+) รายการ$/, 'No errors. Warnings remaining: $1.'],
-  [/^(\S+) ต้องเป็นจำนวนเต็มไม่ติดลบ \(พบ "(.*)"\)$/, '$1 must be a non-negative integer (found "$2")'],
-  [/^ซ้ำกับแถว (\d+)$/, 'Duplicate of row $1'],
-  [/^ค่าว่างในคอลัมน์ (.+)$/, 'Missing value in column $1'],
-  [/^ไม่พบคอลัมน์: (.+)$/, 'Missing columns: $1'],
+  [/^ตรวจแล้ว (\d+) จาก (\d+) ไฟล์ · คลิกรายการปัญหาด้านล่างเพื่อไปยังตำแหน่งที่ต้องแก้$/, 'Checked $1 of $2 files. Select an issue below to jump to the relevant field.', '已检查 $1 / $2 个文件。点击下方问题可跳转到对应位置。'],
+  [/^ไม่พบข้อผิดพลาด แต่ยังมีคำเตือน (\d+) รายการ$/, 'No errors. Warnings remaining: $1.', '没有错误，仍有 $1 条警告。'],
+  [/^(\S+) ต้องเป็นจำนวนเต็มไม่ติดลบ \(พบ "(.*)"\)$/, '$1 must be a non-negative integer (found "$2")', '$1 必须为非负整数（当前值为“$2”）'],
+  [/^ซ้ำกับแถว (\d+)$/, 'Duplicate of row $1', '与第 $1 行重复'],
+  [/^ค่าว่างในคอลัมน์ (.+)$/, 'Missing value in column $1', '列 $1 缺少值'],
+  [/^ไม่พบคอลัมน์: (.+)$/, 'Missing columns: $1', '缺少列：$1'],
   [/^ไม่พบ (\S+) "(.*)" ในตาราง(ครู|รายวิชา|กลุ่มการเรียน)$/, (_, column, value, table) => {
     const label = { ครู: 'teachers', รายวิชา: 'subjects', กลุ่มการเรียน: 'student groups' }[table]
     return `Could not find ${column} "${value}" in the ${label} table`
-  }],
-  [/^วิชา (.+) ไม่มีครูใน teach$/, 'Subject $1 has no teacher in teach'],
-  [/^คำแนะนำจากระบบ \((\d+)\)$/, 'Suggested changes ($1)'],
-  [/^เลือกแล้ว (\d+) \/ (\d+) รายการ$/, '$1 of $2 items selected'],
-  [/^(\d+)[–-](\d+) \/ (\d+) แถว$/, 'Rows $1–$2 of $3'],
-  [/^เลือก(กลุ่มเรียน|ครูผู้สอน|ห้องเรียน)$/, (_, kind) => `Select ${{ กลุ่มเรียน: 'a group', ครูผู้สอน: 'a teacher', ห้องเรียน: 'a room' }[kind]}`],
-  [/^เฉลี่ย ([\d.]+) คาบต่อกลุ่ม$/, 'Average: $1 periods per group'],
-  [/^ครู (\d+) คน · ต่ำสุด (\d+) · สูงสุด (\d+) คาบ(.*)$/, '$1 teachers · Min $2 · Max $3 periods$4'],
-  [/^และอีก (\d+) รายการ$/, 'and $1 more'],
-  [/^บันทึก “(.+)” แล้ว$/, 'Saved “$1”'],
-  [/^คาบ (\d+)$/, 'Period $1'],
+  }, (_, column, value, table) => `在${zh[table]}表中找不到 ${column}“${value}”`],
+  [/^วิชา (.+) ไม่มีครูใน teach$/, 'Subject $1 has no teacher in teach', '课程 $1 在 teach 中没有任课教师'],
+  [/^คำแนะนำจากระบบ \((\d+)\)$/, 'Suggested changes ($1)', '系统建议（$1）'],
+  [/^เลือกแล้ว (\d+) \/ (\d+) รายการ$/, '$1 of $2 items selected', '已选择 $1 / $2 项'],
+  [/^(\d+)[–-](\d+) \/ (\d+) แถว$/, 'Rows $1–$2 of $3', '第 $1–$2 行，共 $3 行'],
+  [/^เลือก(กลุ่มเรียน|ครูผู้สอน|ห้องเรียน)$/, (_, kind) => `Select ${{ กลุ่มเรียน: 'a group', ครูผู้สอน: 'a teacher', ห้องเรียน: 'a room' }[kind]}`, (_, kind) => `选择${zh[kind]}`],
+  [/^เฉลี่ย ([\d.]+) คาบต่อกลุ่ม$/, 'Average: $1 periods per group', '平均每班 $1 节'],
+  [/^ครู (\d+) คน · ต่ำสุด (\d+) · สูงสุด (\d+) คาบ(.*)$/, '$1 teachers · Min $2 · Max $3 periods$4', '$1 位教师 · 最少 $2 节 · 最多 $3 节$4'],
+  [/^และอีก (\d+) รายการ$/, 'and $1 more', '另有 $1 项'],
+  [/^บันทึก “(.+)” แล้ว$/, 'Saved “$1”', '已保存“$1”'],
+  [/^คาบ (\d+)$/, 'Period $1', '第 $1 节'],
 ]
 
 export function translateText(value) {
-  if (locale.value !== 'en' || !value) return value
+  if (locale.value === 'th' || !value) return value
+  const chinese = locale.value === 'zh-CN'
+  const dictionary = chinese ? zh : en
   const trimmed = value.trim()
-  if (Object.prototype.hasOwnProperty.call(en, trimmed)) {
-    return value.replace(trimmed, en[trimmed])
+  if (Object.prototype.hasOwnProperty.call(dictionary, trimmed)) {
+    return value.replace(trimmed, () => dictionary[trimmed])
   }
 
-  for (const [pattern, replacement] of dynamic) {
-    if (pattern.test(trimmed)) return value.replace(trimmed, () => trimmed.replace(pattern, replacement))
+  for (const [pattern, english, mandarin] of dynamic) {
+    if (pattern.test(trimmed)) return value.replace(trimmed, () => trimmed.replace(pattern, chinese ? mandarin : english))
   }
 
   let output = value
   for (const source of phrases) {
     if (source.length < 4 || source.trim().length < 4) continue
-    if (output.includes(source)) output = output.split(source).join(en[source])
+    if (output.includes(source)) output = output.split(source).join(dictionary[source])
+  }
+  if (chinese) {
+    return output.replace(/(\d[\d,]*)\s+แถว/g, '$1 行')
+      .replace(/(\d[\d,]*)\s+กลุ่ม/g, '$1 个班级')
+      .replace(/(\d[\d,]*)\s+รายการ/g, '$1 项')
+      .replace(/(\d[\d,]*)\s+คาบ/g, '$1 节')
+      .replace(/แถว\s+(\d+)/g, '第 $1 行')
+      .replace(/จาก\s+(\d+)/g, '共 $1')
   }
   output = output.replace(/(\d[\d,]*)\s+แถว/g, '$1 rows')
   output = output.replace(/(\d[\d,]*)\s+กลุ่ม/g, '$1 groups')
@@ -684,7 +697,7 @@ function applyTheme() {
 
 function applyLocale() {
   if (typeof document === 'undefined') return
-  document.documentElement.lang = locale.value === 'en' ? 'en' : 'th'
+  document.documentElement.lang = locale.value
 }
 
 watch(theme, (value) => {
@@ -707,7 +720,7 @@ export function usePreferences() {
     theme: computed(() => theme.value),
     locale: computed(() => locale.value),
     toggleTheme: () => { theme.value = theme.value === 'dark' ? 'light' : 'dark' },
-    setLocale: (value) => { locale.value = value === 'en' ? 'en' : 'th' }
+    setLocale: (value) => { locale.value = supportedLocale(value) }
   }
 }
 
@@ -721,7 +734,7 @@ function translateNode(node) {
   if (!record || current !== record.rendered) {
     record = { source: current, rendered: current }
   }
-  const next = locale.value === 'en' ? translateText(record.source) : record.source
+  const next = translateText(record.source)
   if (current !== next) node.nodeValue = next
   record.rendered = next
   textRecords.set(node, record)
@@ -738,7 +751,7 @@ function translateAttributes(element) {
     const current = element.getAttribute(name)
     let record = records.get(name)
     if (!record || current !== record.rendered) record = { source: current, rendered: current }
-    const next = locale.value === 'en' ? translateText(record.source) : record.source
+    const next = translateText(record.source)
     if (current !== next) element.setAttribute(name, next)
     record.rendered = next
     records.set(name, record)
