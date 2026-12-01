@@ -20,8 +20,8 @@ import { toPng } from 'html-to-image'
 import { isMock, listSchedules, saveSchedule } from '../lib/api'
 import SavedList from '../components/SavedList.vue'
 import SaveName from '../components/SaveName.vue'
-import { DAY_TH, LUNCH, buildBlocks, cellsFor, periodTimes, subjectColors, TIMETABLE_PERIODS } from '../lib/timetable'
-import { useJobStore } from '../stores/job'
+import { DAY_TH, LUNCH, buildBlocks, cellsFor, isMeetingTeacher, matchesTimetableRule, periodTimes, subjectColors, TIMETABLE_PERIODS } from '../lib/timetable'
+import { RULES, useJobStore } from '../stores/job'
 import { useScheduleStore } from '../stores/schedule'
 
 const sch = useScheduleStore()
@@ -46,6 +46,19 @@ const wrap = ref(null)
 const imageError = ref('')
 const exporting = ref(false)
 
+const meetingRule = 'teacher.leader_meeting'
+const selectedRules = ref([])
+const availableRules = computed(() => RULES.filter((rule) => sch.appliedRules[rule.id] === true))
+const teachersById = computed(() => new Map((sch.tables?.teacher ?? []).map((row) => [String(row.teacher_id), row])))
+const subjectsById = computed(() => new Map((sch.tables?.subject ?? []).map((row) => [String(row.subject_id), row])))
+const roomsById = computed(() => new Map((sch.tables?.room ?? []).map((row) => [String(row.room_id), row])))
+watch(scheduleId, () => { selectedRules.value = [] })
+
+const meetingSelected = computed(() => selectedRules.value.includes(meetingRule))
+const showMeeting = computed(() => meetingSelected.value && kind.value === 'teacher'
+  && isMeetingTeacher(teachersById.value.get(entityId.value)))
+const showMeetingHint = computed(() => meetingSelected.value && !showMeeting.value)
+
 const nameMap = computed(() => ({
   group: sch.masters?.groups ?? {},
   teacher: sch.masters?.teachers ?? {},
@@ -58,6 +71,9 @@ const entities = computed(() => {
     if (kind.value === 'group') c.groupIds.forEach((g) => ids.add(g))
     else if (kind.value === 'teacher') ids.add(c.teacherId)
     else if (c.roomId) ids.add(c.roomId)
+  }
+  if (kind.value === 'teacher' && sch.appliedRules[meetingRule] === true) {
+    for (const [id, teacher] of teachersById.value) if (isMeetingTeacher(teacher)) ids.add(id)
   }
   const names = nameMap.value[kind.value]
   return [...ids].sort().map((id) => {
@@ -74,7 +90,13 @@ watch(
   { immediate: true },
 )
 
-const viewCells = computed(() => cellsFor(sch.cells, kind.value, entityId.value))
+const viewCells = computed(() => {
+  const cells = cellsFor(sch.cells, kind.value, entityId.value)
+  if (!selectedRules.value.length) return cells
+  return cells.filter((cell) => selectedRules.value.some((rule) =>
+    matchesTimetableRule(cell, rule, subjectsById.value, roomsById.value),
+  ))
+})
 const periods = TIMETABLE_PERIODS
 const blocks = computed(() => buildBlocks(viewCells.value))
 const times = computed(() => (sch.masters ? periodTimes(sch.masters) : {}))
@@ -372,6 +394,22 @@ async function downloadImage() {
           </span>
         </div>
 
+        <fieldset v-if="availableRules.length && !sch.loading" class="min-w-0 border-b border-slate-200 px-4 py-3 sm:px-5">
+          <legend class="sr-only">กรองตารางตามเงื่อนไข</legend>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p class="text-sm font-bold text-slate-900">กรองตารางตามเงื่อนไข</p>
+            <label v-for="rule in availableRules" :key="rule.id"
+              class="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm text-slate-700">
+              <input v-model="selectedRules" type="checkbox" :value="rule.id" class="size-4 accent-primary-700" />
+              <span>{{ rule.label }}</span>
+            </label>
+            <button v-if="selectedRules.length" type="button" class="min-h-10 px-2 text-sm font-semibold text-primary-700 underline underline-offset-4"
+              @click="selectedRules = []">ล้างตัวกรอง</button>
+          </div>
+          <p class="mt-2 text-xs text-slate-600">เลือกได้หลายเงื่อนไข ตารางจะแสดงคาบที่ตรงอย่างน้อยหนึ่งเงื่อนไข</p>
+          <p v-if="showMeetingHint" class="mt-2 text-sm text-slate-600">ดูช่วงประชุมหัวหน้าได้ในมุมมองครูผู้สอน โดยเลือกครูที่เป็นหัวหน้า</p>
+        </fieldset>
+
         <div class="overflow-x-auto p-3 sm:p-5">
           <div ref="wrap" data-theme-ignore class="schedule-grid min-w-[56rem] bg-white p-2 sm:p-3" :class="mode === 'formal' ? 'font-formal text-black' : ''">
             <div class="grid gap-1" :style="{ gridTemplateColumns: `5.5rem repeat(${periods.length}, minmax(0, 1fr))` }">
@@ -396,7 +434,11 @@ async function downloadImage() {
                   :style="{ gridRow: di + 2, gridColumn: 1 }">{{ d }}</div>
                 <div v-for="p in periods" :key="`${d}-${p}`" class="schedule-empty min-h-20"
                   :class="[mode === 'formal' ? 'border border-black' : 'rounded-lg border border-slate-100', LUNCH.includes(p) ? 'bg-slate-100' : 'bg-white']"
-                  :style="{ gridRow: di + 2, gridColumn: col(p) }"></div>
+                  :style="{ gridRow: di + 2, gridColumn: col(p) }">
+                  <p v-if="showMeeting && di === 1 && p === 8" class="m-1 rounded-md bg-blue-50 px-1.5 py-2 text-center text-xs font-bold text-blue-900">
+                    ประชุมหัวหน้า
+                  </p>
+                </div>
               </template>
 
               <button v-for="(b, i) in blocks" :key="i" type="button"
@@ -413,9 +455,9 @@ async function downloadImage() {
           </div>
         </div>
 
-        <div v-if="!viewCells.length" class="border-t border-slate-100 px-5 py-8 text-center">
-          <p class="font-semibold text-slate-700">ไม่พบรายการเรียน</p>
-          <p class="mt-1 text-sm text-slate-500">ไม่มีข้อมูลตารางสำหรับรายการที่เลือก</p>
+        <div v-if="!viewCells.length && !showMeeting" class="border-t border-slate-100 px-5 py-8 text-center">
+          <p class="font-semibold text-slate-700">{{ selectedRules.length ? 'ไม่พบคาบที่ตรงกับเงื่อนไขที่เลือก' : 'ไม่พบรายการเรียน' }}</p>
+          <p v-if="!selectedRules.length" class="mt-1 text-sm text-slate-500">ไม่มีข้อมูลตารางสำหรับรายการที่เลือก</p>
         </div>
       </section>
 

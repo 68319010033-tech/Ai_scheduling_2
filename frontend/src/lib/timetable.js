@@ -39,6 +39,7 @@ export function buildCells(rows, masters) {
         start: ts.start,
         end: ts.end,
         subjectId: r.subject_id,
+        eventKind: r.kind,
         teacherId: r.teacher_id,
         roomId: r.room_id || null,
         groupIds: [],
@@ -54,6 +55,32 @@ export function cellsFor(cells, kind, id) {
   return cells.filter((c) =>
     kind === 'group' ? c.groupIds.includes(id) : kind === 'teacher' ? c.teacherId === id : c.roomId === id,
   )
+}
+
+const THEORY_ROOM = /theory|ทฤษฎี|บรรยาย|สามัญ/i
+
+export function matchesTimetableRule(cell, rule, subjects, rooms) {
+  if (rule === 'class.homeroom') return cell.eventKind === 'homeroom' || cell.subjectId === 'HOMEROOM'
+  if (rule === 'class.shared_groups') return cell.groupIds.length > 1
+  if (rule === 'time.activity_lock') {
+    if (cell.day !== 2 || ![8, 9].includes(cell.period)) return false
+    if (cell.eventKind) return cell.eventKind === 'activity'
+    return ['30000-2002', '30000-2004'].includes(cell.subjectId)
+      || Boolean(subjects.get(cell.subjectId)?.subject_name?.includes('กิจกรรม'))
+  }
+  if (rule !== 'room.type_match') return false
+  const subject = subjects.get(cell.subjectId)
+  const room = rooms.get(cell.roomId)
+  if (!subject || !room) return false
+  const type = String(room.room_type ?? '').trim()
+  const theoryRoom = !type || THEORY_ROOM.test(type)
+  const theory = Number(subject.theory || 0)
+  const practice = Number(subject.practice || 0)
+  return (theory > 0 && practice === 0 && theoryRoom) || (practice > 0 && theory === 0 && !theoryRoom)
+}
+
+export function isMeetingTeacher(teacher) {
+  return /หัวหน้า|ผู้บริหาร|รองผู้อำนวยการ|ผู้อำนวยการ|leader|head/i.test(String(teacher?.role ?? ''))
 }
 
 // ผสานเฉพาะคาบติดกัน วันเดียวกัน กิจกรรมเดียวกัน ห้องเดียวกัน กลุ่มเดียวกัน

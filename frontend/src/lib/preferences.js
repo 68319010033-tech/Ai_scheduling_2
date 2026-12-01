@@ -15,6 +15,10 @@ export const theme = ref(readStorage(STORAGE_THEME, 'light') === 'dark' ? 'dark'
 export const locale = ref(readStorage(STORAGE_LOCALE, 'th') === 'en' ? 'en' : 'th')
 
 const en = {
+  'กรองตารางตามเงื่อนไข': 'Filter by scheduling rule',
+  'เลือกได้หลายเงื่อนไข ตารางจะแสดงคาบที่ตรงอย่างน้อยหนึ่งเงื่อนไข': 'Select one or more rules to show periods that match any selected rule.',
+  'ดูช่วงประชุมหัวหน้าได้ในมุมมองครูผู้สอน โดยเลือกครูที่เป็นหัวหน้า': 'To see the department head meeting, switch to Teacher view and choose a department head.',
+  'ไม่พบคาบที่ตรงกับเงื่อนไขที่เลือก': 'No periods match the selected rules.',
   'ไปหน้าตารางสอน': 'Go to timetable',
   'ชื่อชุดข้อมูล': 'Dataset name',
   'ชื่อตารางสอน': 'Timetable name',
