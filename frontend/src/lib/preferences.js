@@ -15,6 +15,23 @@ export const theme = ref(readStorage(STORAGE_THEME, 'light') === 'dark' ? 'dark'
 export const locale = ref(readStorage(STORAGE_LOCALE, 'th') === 'en' ? 'en' : 'th')
 
 const en = {
+  'จันทร์': 'Monday',
+  'อังคาร': 'Tuesday',
+  'พุธ': 'Wednesday',
+  'พฤหัสบดี': 'Thursday',
+  'ศุกร์': 'Friday',
+  'เสาร์': 'Saturday',
+  'อาทิตย์': 'Sunday',
+  'รหัสห้องเป็นตัวแทน (placeholder)': 'Room ID is a placeholder',
+  'พบแถวข้อมูลซ้ำซ้อน': 'Duplicate row found',
+  'ลบแถวข้อมูลซ้ำซ้อน': 'Remove duplicate row',
+  'พบทศนิยม .0 ในคอลัมน์จำนวนเต็ม': 'Found a .0 decimal in a whole-number column',
+  'แปลงทศนิยม .0 เป็นจำนวนเต็ม': 'Convert .0 decimal to a whole number',
+  'พบช่องว่างหัว-ท้ายข้อความ': 'Found leading or trailing whitespace',
+  'ตัดช่องว่างหัว-ท้ายข้อความ': 'Trim leading and trailing whitespace',
+  'แถวว่างเปล่า แนะนำให้ลบออก': 'Empty row. Consider removing it.',
+  'ข้ามแถวว่าง': 'Skip empty row',
+  'ทฤษฎี + ปฏิบัติ = 0 คาบ': 'Theory and practice add up to zero periods',
   'กิจกรรมโฮมรูม': 'Homeroom',
   'ร่วมกับ': 'Shared with',
   '· ชีต': '· Sheet',
@@ -594,6 +611,17 @@ const en = {
 const phrases = Object.keys(en).sort((a, b) => b.length - a.length)
 
 const dynamic = [
+  [/^ตรวจแล้ว (\d+) จาก (\d+) ไฟล์ · คลิกรายการปัญหาด้านล่างเพื่อไปยังตำแหน่งที่ต้องแก้$/, 'Checked $1 of $2 files. Select an issue below to jump to the relevant field.'],
+  [/^ไม่พบข้อผิดพลาด แต่ยังมีคำเตือน (\d+) รายการ$/, 'No errors. Warnings remaining: $1.'],
+  [/^(\S+) ต้องเป็นจำนวนเต็มไม่ติดลบ \(พบ "(.*)"\)$/, '$1 must be a non-negative integer (found "$2")'],
+  [/^ซ้ำกับแถว (\d+)$/, 'Duplicate of row $1'],
+  [/^ค่าว่างในคอลัมน์ (.+)$/, 'Missing value in column $1'],
+  [/^ไม่พบคอลัมน์: (.+)$/, 'Missing columns: $1'],
+  [/^ไม่พบ (\S+) "(.*)" ในตาราง(ครู|รายวิชา|กลุ่มการเรียน)$/, (_, column, value, table) => {
+    const label = { ครู: 'teachers', รายวิชา: 'subjects', กลุ่มการเรียน: 'student groups' }[table]
+    return `Could not find ${column} "${value}" in the ${label} table`
+  }],
+  [/^วิชา (.+) ไม่มีครูใน teach$/, 'Subject $1 has no teacher in teach'],
   [/^คำแนะนำจากระบบ \((\d+)\)$/, 'Suggested changes ($1)'],
   [/^เลือกแล้ว (\d+) \/ (\d+) รายการ$/, '$1 of $2 items selected'],
   [/^(\d+)[–-](\d+) \/ (\d+) แถว$/, 'Rows $1–$2 of $3'],
