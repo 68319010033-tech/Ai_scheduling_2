@@ -1,4 +1,5 @@
 <script setup>
+import ConfirmDialog from './ConfirmDialog.vue'
 import { onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
@@ -28,9 +29,15 @@ async function refresh() {
   items.value = await props.load()
   if (!items.value.some((i) => i.id === selected.value)) selected.value = ''
 }
-function onRemove() {
+const confirmation = ref(null)
+async function onRemove() {
   const item = items.value.find((i) => i.id === selected.value)
-  if (!window.confirm(`ลบ “${item.name}” ออกจากรายการที่บันทึกไว้?`)) return
+  if (!item || !await confirmation.value.ask({
+    title: 'ลบรายการที่บันทึกไว้',
+    message: `ลบ “${item.name}” ออกจากรายการที่บันทึกไว้?`,
+    confirmText: 'ลบรายการ',
+    danger: true,
+  })) return
   run(async () => {
     await props.remove(item.id)
     await refresh()
@@ -61,6 +68,7 @@ watch(() => props.refreshKey, () => run(refresh))
         ลบ
       </button>
     </div>
+    <ConfirmDialog ref="confirmation" />
     <p v-if="error" role="alert" class="mt-2 text-red-700">{{ error }}</p>
   </div>
 </template>

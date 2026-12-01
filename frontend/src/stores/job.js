@@ -15,7 +15,6 @@ const DONE = ['succeeded', 'failed', 'cancelled']
 
 export const useJobStore = defineStore('job', () => {
   const rules = ref(Object.fromEntries(RULES.map((r) => [r.id, true])))
-  const seed = ref(1)
   const status = ref('idle') // idle | submitting | queued | running | succeeded | failed | cancelled
   const jobId = ref('')
   const scheduleId = ref('')
@@ -60,7 +59,7 @@ export const useJobStore = defineStore('job', () => {
     scheduleId.value = ''
     status.value = 'submitting'
     usedRules.value = { ...rules.value }
-    const payload = { datasetId, datasetVersion, rules: { ...rules.value }, seed: seed.value }
+    const payload = { datasetId, datasetVersion, rules: { ...rules.value } }
     const serialized = JSON.stringify(payload)
     if (pendingPayload !== serialized) {
       pendingPayload = serialized
@@ -111,5 +110,5 @@ export const useJobStore = defineStore('job', () => {
     }
   }
 
-  return { rules, seed, status, jobId, scheduleId, error, elapsed, stale, start, cancel, setAll, open }
+  return { rules, status, jobId, scheduleId, error, elapsed, stale, start, cancel, setAll, open }
 })

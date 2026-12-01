@@ -28,6 +28,7 @@ const selected = ref(null)
 const dlg = ref(null)
 const wrap = ref(null)
 const imageError = ref('')
+const exporting = ref(false)
 
 const nameMap = computed(() => ({
   group: sch.masters?.groups ?? {},
@@ -102,27 +103,37 @@ async function saveNamed(name) {
 }
 
 async function downloadImage() {
+  if (!wrap.value || exporting.value) return
+  exporting.value = true
   imageError.value = ''
   try {
+    const filename = `timetable-${kind.value}-${entityId.value}-${mode.value}.png`
     const url = await toPng(wrap.value, { pixelRatio: 2, backgroundColor: '#ffffff' })
     const a = document.createElement('a')
     a.href = url
-    a.download = `timetable-${kind.value}-${entityId.value}.png`
+    a.download = filename
+    document.body.append(a)
     a.click()
+    a.remove()
   } catch (e) {
     imageError.value = `สร้างรูปไม่สำเร็จ: ${e.message}`
+  } finally {
+    exporting.value = false
   }
 }
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="workflow-page workflow-page-wide">
+    <header class="workflow-heading">
+      <h1>ตารางสอน</h1>
+      <p>ดูตามกลุ่มเรียน ครู หรือห้อง แล้วเลือกแบบสีหรือแบบทางการ</p>
+    </header>
     <p v-if="isMock" class="rounded-xl bg-amber-50 px-4 py-2 text-amber-700" role="status">
       โหมดจำลอง: ตารางนี้เป็นข้อมูลตัวอย่าง ไม่ใช่ผลจากตัวแก้ปัญหาจริง
     </p>
 
-    <section v-if="!scheduleId" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h1 class="text-2xl font-bold">ตารางสอน</h1>
+    <section v-if="!scheduleId" class="workflow-panel">
       <p class="mt-2 text-slate-600">ยังไม่มีตารางสอน กรุณาจัดตารางสอนก่อน</p>
       <RouterLink to="/generate" class="mt-4 inline-block rounded-lg bg-primary-700 px-4 py-2.5 font-semibold text-white hover:bg-primary-600">
         ไปหน้าจัดตารางสอน
@@ -131,19 +142,18 @@ async function downloadImage() {
     </section>
 
     <template v-else>
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h1 class="text-2xl font-bold">ตารางสอน</h1>
-        <p v-if="sch.loading" class="mt-2 text-slate-600">กำลังโหลดตาราง…</p>
+      <section class="workflow-panel">
+          <p v-if="sch.loading" class="mt-2 text-slate-600">กำลังโหลดตาราง…</p>
         <p v-if="sch.error" role="alert" class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-red-700">{{ sch.error }}</p>
 
         <div v-if="sch.masters" class="mt-4 flex flex-wrap items-end gap-3">
-          <div class="flex gap-1" role="tablist" aria-label="ดูตาม">
-            <button v-for="k in KINDS" :key="k.id" role="tab" :aria-selected="kind === k.id"
+          <div class="flex flex-wrap gap-1" role="group" aria-label="ดูตาม">
+            <button v-for="k in KINDS" :key="k.id" :aria-pressed="kind === k.id"
               class="rounded-lg px-3 py-2 text-sm font-semibold"
               :class="kind === k.id ? 'bg-primary-700 text-white' : 'bg-slate-100 hover:bg-primary-50'"
               @click="kind = k.id">{{ k.label }}</button>
           </div>
-          <label class="min-w-56 flex-1 text-sm">
+          <label class="min-w-0 basis-full text-sm sm:basis-auto sm:flex-1">
             <span class="sr-only">เลือก{{ KINDS.find((k) => k.id === kind).label }}</span>
             <select v-model="entityId" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
               <option v-for="e in entities" :key="e.id" :value="e.id">{{ e.label }}</option>
@@ -156,24 +166,26 @@ async function downloadImage() {
               :class="mode === 'formal' ? 'bg-primary-700 text-white' : 'bg-slate-100 hover:bg-primary-50'" @click="mode = 'formal'">ทางการ</button>
           </div>
           <button class="flex items-center gap-2 rounded-lg border border-primary-700 px-3 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50"
-            @click="downloadImage">
-            <Download class="size-4" /> ดาวน์โหลดรูป
+            :disabled="!entityId || exporting" @click="downloadImage">
+            <Download class="size-4" aria-hidden="true" /> {{ exporting ? 'กำลังสร้างรูป…' : 'ดาวน์โหลดรูป' }}
           </button>
         </div>
         <p v-if="imageError" role="alert" class="mt-2 text-red-700">{{ imageError }}</p>
-        <div v-if="sch.masters" class="mt-4 border-t border-slate-100 pt-4">
+        <details v-if="sch.masters" class="mt-4 border-t border-slate-200 pt-4">
+          <summary class="mb-3 cursor-pointer font-semibold text-primary-900">บันทึกหรือเปิดตารางสอน</summary>
           <SaveName label="ชื่อตารางสอน" :save="saveNamed" :current-id="scheduleId" />
           <SavedList v-if="!isMock" class="mt-3" title="ตารางสอนที่บันทึกไว้" :load="loadSaved" :open="job.open"
             :refresh-key="refreshKey" />
-        </div>
+        </details>
       </section>
 
       <section v-if="sch.masters && entityId" class="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div ref="wrap" class="min-w-[56rem] bg-white p-2 md:min-w-0" :class="mode === 'formal' ? 'font-formal text-black' : ''">
-          <span class="mb-3 inline-block rounded-full bg-primary-700 px-3 py-1 text-sm font-semibold text-white">{{ badge }}</span>
-
+        <p class="mb-3 break-words px-2 text-sm font-semibold text-primary-900">{{ badge }}</p>
+        <div ref="wrap" class="min-w-[56rem] bg-white p-2" :class="mode === 'formal' ? 'font-formal text-black' : ''">
           <div class="grid gap-px" :style="{ gridTemplateColumns: `5.5rem repeat(${periods.length}, minmax(0, 1fr))` }">
-            <div></div>
+            <div class="flex items-center px-2 py-1 text-sm font-semibold"
+              :class="mode === 'formal' ? 'border border-black' : 'rounded bg-slate-100'"
+              :style="{ gridRow: 1, gridColumn: 1 }">วันที่</div>
             <div v-for="p in periods" :key="p" class="px-1 py-1 text-center text-xs font-semibold"
               :class="mode === 'formal' ? 'border border-black' : 'rounded bg-slate-100'"
               :style="{ gridRow: 1, gridColumn: col(p) }">
@@ -208,9 +220,9 @@ async function downloadImage() {
       </section>
     </template>
 
-    <dialog ref="dlg" class="m-auto w-[min(92vw,28rem)] rounded-2xl p-0 shadow-xl backdrop:bg-black/40" @click="onDialogClick" @close="selected = null">
+    <dialog ref="dlg" aria-labelledby="timetable-lesson-title" class="m-auto w-[min(92vw,28rem)] rounded-2xl p-0 shadow-xl backdrop:bg-black/40" @click="onDialogClick" @close="selected = null">
       <div v-if="selected" class="space-y-3 p-5">
-        <h2 class="text-xl font-bold">{{ selected.subjectId }}</h2>
+        <h2 id="timetable-lesson-title" class="text-xl font-bold">{{ selected.subjectId }}</h2>
         <p class="text-slate-700">{{ sch.masters.subjects[selected.subjectId] }}</p>
         <dl class="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-1 text-sm">
           <dt class="text-slate-500">กลุ่มเรียน</dt>

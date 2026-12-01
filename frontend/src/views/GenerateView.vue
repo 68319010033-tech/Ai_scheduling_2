@@ -55,27 +55,30 @@ async function run() {
 </script>
 
 <template>
-  <div class="space-y-5">
+  <div class="workflow-page">
     <p v-if="isMock" class="rounded-xl bg-amber-50 px-4 py-2 text-amber-700" role="status">
       โหมดจำลอง: ผลลัพธ์ไม่ได้มาจากตัวแก้ปัญหาจริง
     </p>
 
-    <section v-if="!ds.datasetId" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h1 class="text-2xl font-bold">จัดตารางสอน</h1>
+    <header class="workflow-heading">
+      <h1>จัดตารางสอน</h1>
+      <p>เลือกกฎที่ต้องการ แล้วเริ่มจัดตารางจากชุดข้อมูลที่ยืนยันแล้ว</p>
+    </header>
+
+    <section v-if="!ds.datasetId" class="workflow-panel">
       <p class="mt-2 text-slate-600">ยังไม่มีชุดข้อมูลที่ยืนยันแล้ว กรุณานำเข้าและตรวจสอบข้อมูลก่อน</p>
       <RouterLink to="/validate" class="mt-4 inline-block rounded-lg bg-primary-700 px-4 py-2.5 font-semibold text-white hover:bg-primary-600">
         ไปหน้าตรวจสอบข้อมูล
       </RouterLink>
     </section>
 
-    <template v-else>
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h1 class="text-2xl font-bold">จัดตารางสอน</h1>
-        <p class="mt-1 text-sm text-slate-500">ชุดข้อมูล {{ ds.datasetId }} · เวอร์ชัน {{ ds.datasetVersion }}</p>
+    <div v-else class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+      <section class="workflow-panel">
+          <h2 class="text-lg font-bold">กฎและเงื่อนไข</h2>
 
         <div class="mt-4 flex flex-wrap gap-2">
           <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-40" :disabled="busy" @click="job.setAll(true)">เปิดทุกกฎ</button>
-          <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-40" :disabled="busy" @click="job.setAll(false)">ปิดทุกกฎ (baseline)</button>
+          <button class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-40" :disabled="busy" @click="job.setAll(false)">ปิดทุกกฎ</button>
         </div>
 
         <ul class="mt-3 space-y-2">
@@ -105,13 +108,9 @@ async function run() {
           <p v-if="missingAdvisors" class="text-sm text-red-700">กรุณาเลือกครูที่ปรึกษาให้ครบทุกกลุ่ม</p>
         </fieldset>
 
-        <label class="mt-4 block text-sm">
-          Seed
-          <input v-model.number="job.seed" type="number" min="0" class="mt-1 w-32 rounded-lg border border-slate-300 px-3 py-2" :disabled="busy" />
-        </label>
       </section>
 
-      <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" aria-live="polite">
+      <section class="workflow-panel" aria-live="polite">
         <h2 class="text-lg font-bold">สถานะงาน</h2>
         <p class="mt-2 text-xl font-semibold">{{ LABEL[job.status] }}</p>
         <p v-if="job.status !== 'idle'" class="text-sm text-slate-500">ใช้เวลา {{ job.elapsed.toFixed(1) }} วินาที</p>
@@ -138,6 +137,6 @@ async function run() {
           </RouterLink>
         </div>
       </section>
-    </template>
+    </div>
   </div>
 </template>

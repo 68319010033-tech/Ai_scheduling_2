@@ -67,18 +67,16 @@ async function downloadXlsx() {
   }
 }
 
-const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm'
-const primary =
-  'inline-flex items-center gap-2 rounded-lg bg-primary-700 px-4 py-2.5 font-semibold text-white hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-40'
-const secondary =
-  'inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40'
+const card = 'workflow-panel'
+const primary = 'workflow-primary'
+const secondary = 'workflow-secondary'
 </script>
 
 <template>
-  <div class="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
-    <header>
-      <h1 class="text-2xl font-bold text-emerald-900">ส่งออกผลลัพธ์</h1>
-      <p class="mt-1 text-slate-600">ตรวจไฟล์ {{ OUTPUT_FILENAME }} ก่อนดาวน์โหลด แล้วเลือกรูปแบบไฟล์ที่ต้องการ</p>
+  <div class="workflow-page">
+    <header class="workflow-heading">
+      <h1>ส่งออกผลลัพธ์</h1>
+      <p>ตรวจไฟล์ {{ OUTPUT_FILENAME }} ก่อนดาวน์โหลด แล้วเลือกรูปแบบไฟล์ที่ต้องการ</p>
     </header>
 
     <p v-if="loading" class="text-slate-500" aria-live="polite">กำลังเตรียมไฟล์…</p>

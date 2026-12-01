@@ -6,6 +6,7 @@ import { FILE_TYPES } from '../lib/fileTypes'
 import { validateTables } from '../lib/validate'
 import { useDatasetStore } from '../stores/dataset'
 import SaveName from '../components/SaveName.vue'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
 import SavedList from '../components/SavedList.vue'
 import { deleteDataset, isMock, listDatasets, saveDataset } from '../lib/api'
 
@@ -36,8 +37,13 @@ async function applySelected() {
 }
 const refreshKey = ref(0)
 const loadSaved = async () => (await listDatasets()).datasets
+const confirmation = ref(null)
 async function openSaved(id) {
-    if (store.entries.length && !window.confirm('ข้อมูลที่เปิดอยู่จะถูกแทนที่ ต้องการเปิดชุดที่เลือกหรือไม่?')) return
+    if (store.entries.length && !await confirmation.value.ask({
+        title: 'เปิดชุดข้อมูลที่บันทึกไว้',
+        message: 'ข้อมูลที่เปิดอยู่จะถูกแทนที่ ต้องการเปิดชุดที่เลือกหรือไม่?',
+        confirmText: 'เปิดชุดข้อมูล',
+    })) return
     await store.openSaved(id)
     page.value = 0
     search.value = ''
@@ -122,8 +128,13 @@ const cellClass = (i, h) => {
 </script>
 
 <template>
-    <div class="space-y-5">
-        <section v-if="pendingSuggestions.length" class="rounded-2xl border border-slate-200 bg-white p-5">
+    <div class="workflow-page">
+        <ConfirmDialog ref="confirmation" />
+        <header class="workflow-heading">
+            <h1>ตรวจสอบข้อมูล</h1>
+            <p>ตรวจข้อผิดพลาดและยืนยันข้อมูลก่อนจัดตารางสอน</p>
+        </header>
+        <section v-if="pendingSuggestions.length" class="workflow-panel">
             <h2 class="font-semibold">รายการแนะนำให้แก้ไข ({{ pendingSuggestions.length }})</h2>
             <ul class="mt-2 max-h-72 space-y-2 overflow-auto">
                 <li v-for="item in pendingSuggestions" :key="item.id">
@@ -139,8 +150,7 @@ const cellClass = (i, h) => {
                 :disabled="store.saving || !selectedSuggestions.length" @click="applySelected">ยืนยันรายการที่เลือก</button>
         </section>
         <p v-if="store.saveError" role="alert" class="text-red-700">{{ store.saveError }}</p>
-        <section v-if="!store.entries.length" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h1 class="text-2xl font-bold">ตรวจสอบข้อมูล</h1>
+        <section v-if="!store.entries.length" class="workflow-panel">
             <p class="mt-2 text-slate-600">ยังไม่มีข้อมูล กรุณานำเข้าไฟล์ก่อน</p>
             <RouterLink to="/upload"
                 class="mt-4 inline-block rounded-lg bg-primary-700 px-4 py-2.5 font-semibold text-white hover:bg-primary-600">
@@ -151,9 +161,8 @@ const cellClass = (i, h) => {
         </section>
 
         <template v-else>
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h1 class="text-2xl font-bold">ตรวจสอบข้อมูล</h1>
-                <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-live="polite">
+            <section class="workflow-panel">
+                <div class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-live="polite">
                     <div class="rounded-xl bg-primary-50 p-3">
                         <p class="text-sm text-slate-600">ไฟล์ที่พร้อม</p>
                         <p class="text-2xl font-bold text-primary-900">{{ readyFiles }}/7</p>
@@ -189,7 +198,7 @@ const cellClass = (i, h) => {
                 </div>
             </section>
 
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <section class="workflow-panel">
                 <h2 class="text-lg font-bold">รายการปัญหา</h2>
                 <p v-if="!issues.length" class="mt-2 text-primary-700">ไม่พบปัญหา</p>
                 <ul v-else class="mt-3 divide-y divide-slate-100">
@@ -214,7 +223,7 @@ const cellClass = (i, h) => {
                 </button>
             </section>
 
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <section class="workflow-panel">
                 <div class="flex flex-wrap gap-2" role="tablist">
                     <button v-for="t in FILE_TYPES" :key="t.id" role="tab" :aria-selected="activeType === t.id"
                         class="rounded-lg px-3 py-1.5 text-sm font-semibold"

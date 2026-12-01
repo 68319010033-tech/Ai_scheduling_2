@@ -39,8 +39,8 @@ async function submit() {
 </script>
 
 <template>
-  <main class="min-h-screen bg-[#f4f8f6] flex items-center justify-center p-4">
-    <section class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+  <main class="flex min-h-svh items-center justify-center bg-[#f5f8f7] p-4">
+    <section class="workflow-panel w-full max-w-md">
       <div v-if="done" aria-live="polite" class="text-center">
         <CheckCircle2 class="mx-auto size-10 text-primary-700" />
         <h1 class="mt-3 text-2xl font-bold text-[#064e3b] leading-[1.35]">ตั้งรหัสผ่านใหม่แล้ว</h1>
