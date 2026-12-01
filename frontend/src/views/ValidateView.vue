@@ -288,14 +288,14 @@ function selectIssueFilter(value) {
         </div>
       </section>
 
-      <section v-if="pendingSuggestions.length" class="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 sm:p-5">
+      <section v-if="pendingSuggestions.length" class="rounded-2xl border border-sky-200 bg-sky-50/70 dark:border-slate-700 dark:bg-slate-800 p-4 sm:p-5">
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p class="text-xs font-bold uppercase tracking-wider text-sky-700">Suggested changes</p>
+            <p class="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-300">Suggested changes</p>
             <h2 class="mt-1 text-lg font-bold text-slate-900">คำแนะนำจากระบบ ({{ pendingSuggestions.length }})</h2>
             <p class="mt-1 text-sm text-slate-600">ตรวจดูค่าก่อนและเลือกเฉพาะรายการที่ต้องการยืนยัน ระบบจะไม่แก้ข้อมูลให้เองจนกว่าคุณจะเลือก</p>
           </div>
-          <span class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-sky-800">ต้องยืนยันเอง</span>
+          <span class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-sky-800 dark:text-sky-300">ต้องยืนยันเอง</span>
         </div>
         <label class="mt-4 inline-flex min-h-10 cursor-pointer items-center gap-3 text-sm font-semibold text-slate-700">
           <input type="checkbox" class="size-4 accent-primary-700" :checked="allSuggestionsSelected"
@@ -304,7 +304,7 @@ function selectIssueFilter(value) {
           <span>เลือกทั้งหมด</span>
         </label>
         <ul class="mt-1 max-h-80 space-y-2 overflow-y-auto">
-          <li v-for="item in pendingSuggestions" :key="item.id" class="rounded-xl border border-sky-100 bg-white p-3">
+          <li v-for="item in pendingSuggestions" :key="item.id" class="rounded-xl border border-sky-100 dark:border-slate-700 bg-white p-3">
             <label class="flex cursor-pointer items-start gap-3">
               <input v-model="selectedSuggestions" type="checkbox" :value="item.id" :disabled="store.saving" class="mt-1 size-4 accent-primary-700" />
               <span class="min-w-0 flex-1 text-sm text-slate-700">
@@ -318,7 +318,7 @@ function selectIssueFilter(value) {
             </label>
           </li>
         </ul>
-        <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-sky-200 pt-4">
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-sky-200 dark:border-slate-700 pt-4">
           <p class="text-sm text-slate-600">เลือกแล้ว {{ selectedSuggestions.length }} / {{ pendingSuggestions.length }} รายการ</p>
           <button type="button" class="min-h-10 rounded-lg bg-primary-700 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-40"
             :disabled="store.saving || !selectedSuggestions.length" @click="applySelected">
