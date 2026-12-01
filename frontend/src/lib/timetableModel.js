@@ -21,6 +21,7 @@ export function buildModels(rows, tables = {}, kind = 'group') {
   )
   const subjects = new Map(T('subject').map((s) => [clean(s.subject_id), s]))
   const teachers = new Map(T('teacher').map((t) => [clean(t.teacher_id), clean(t.teacher_name)]))
+  const rooms = new Map(T('room').map((r) => [clean(r.room_id), clean(r.room_name)]))
   const meta = new Map(T(metaTable).map((x) => [clean(x[idKey]), x]))
   const registered = new Map()
   T('register').forEach((r) => {
@@ -53,10 +54,12 @@ export function buildModels(rows, tables = {}, kind = 'group') {
     const slot = slots.get(clean(r.timeslot_id))
     if (!slot) return warnings.push(`ไม่พบ timeslot ${r.timeslot_id}`)
     if (!byEntity.has(id)) byEntity.set(id, new Map())
+    const roomId = clean(r.room_id)
     byEntity.get(id).set(`${slot.day}|${slot.period}`, {
       subject_id: clean(r.subject_id),
       teacher_id: clean(r.teacher_id),
-      room_id: clean(r.room_id),
+      room_id: roomId,
+      room_name: rooms.get(roomId) || roomId,
       groups: [...joint.get(evKey(r))].sort(),
     })
   })
@@ -124,7 +127,7 @@ export function buildModels(rows, tables = {}, kind = 'group') {
 
 export function cellLines(c, teachers, kind = 'group') {
   const teacher = teachers.get(c.teacher_id) || c.teacher_id
-  const room = c.room_id ? `[${c.room_id}]` : '[ไม่ใช้ห้อง]'
+  const room = c.room_id ? `[${c.room_name || c.room_id}]` : '[ไม่ใช้ห้อง]'
   const groups = `กลุ่ม ${c.groups.join(', ')}`
   if (kind === 'teacher') return [c.subject_id, groups, room]
   if (kind === 'room') return [c.subject_id, teacher, groups]

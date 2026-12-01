@@ -59,7 +59,10 @@ const entities = computed(() => {
     else if (c.roomId) ids.add(c.roomId)
   }
   const names = nameMap.value[kind.value]
-  return [...ids].sort().map((id) => ({ id, label: names[id] ? `${id} · ${names[id]}` : id }))
+  return [...ids].sort().map((id) => {
+    const name = names[id]?.trim()
+    return { id, label: name && kind.value !== 'room' ? `${id} · ${name}` : name || id }
+  })
 })
 
 watch(
@@ -97,7 +100,7 @@ function blockStyle(b) {
 function lines(b) {
   const m = sch.masters
   const teacher = m.teachers[b.teacherId] ?? b.teacherId
-  const room = b.roomId ? `[${b.roomId}]` : ''
+  const room = b.roomId ? `[${m.rooms[b.roomId]?.trim() || b.roomId}]` : ''
   if (kind.value === 'group') {
     const others = b.groupIds.filter((g) => g !== entityId.value)
     return [b.subjectId, teacher, room, others.length ? `ร่วมกับ ${others.join(', ')}` : '']
@@ -385,7 +388,7 @@ async function downloadImage() {
             <dt class="text-slate-500">ครูผู้สอน</dt>
             <dd class="font-medium text-slate-800">{{ sch.masters.teachers[selected.teacherId] ?? selected.teacherId }}</dd>
             <dt class="text-slate-500">ห้องเรียน</dt>
-            <dd class="font-medium text-slate-800">{{ selected.roomId ? `${selected.roomId} ${sch.masters.rooms[selected.roomId] ?? ''}` : 'ไม่ใช้ห้อง' }}</dd>
+            <dd class="font-medium text-slate-800">{{ selected.roomId ? (sch.masters.rooms[selected.roomId]?.trim() || selected.roomId) : 'ไม่ใช้ห้อง' }}</dd>
             <dt class="text-slate-500">วัน</dt>
             <dd class="font-medium text-slate-800">{{ DAY_TH[selected.day] }}</dd>
             <dt class="text-slate-500">เวลา</dt>

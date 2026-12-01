@@ -177,7 +177,7 @@ const chip = (on) =>
                 :title="m.name"
                 @click="toggle(k, m.id)"
               >
-                {{ m.id }} · {{ m.periodCount }} คาบ
+                {{ k === 'room' ? m.name || m.id : m.id }} · {{ m.periodCount }} คาบ
               </button>
             </div>
           </section>
@@ -188,7 +188,7 @@ const chip = (on) =>
             <div class="preview overflow-x-auto">
               <div ref="area">
                 <article v-for="m in sheets" :key="m.kind + m.id" :class="['sheet', layout === 'portrait' ? 'port' : 'land']">
-                  <h2>ตารางเรียน{{ KIND_LABEL[m.kind] }} {{ m.name || m.id }} ({{ m.id }})</h2>
+                  <h2>ตารางเรียน{{ KIND_LABEL[m.kind] }} {{ m.name || m.id }}<template v-if="m.kind !== 'room' && m.name"> ({{ m.id }})</template></h2>
                   <table class="tt-sum">
                     <colgroup><col class="c-code" /><col /><col style="width: 9%" /><col style="width: 9%" /><col style="width: 10%" /><col style="width: 10%" /></colgroup>
                     <thead>
