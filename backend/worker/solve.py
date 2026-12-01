@@ -1,5 +1,6 @@
 import json
 import sys
+import threading
 import time
 from collections import defaultdict
 from ortools.sat.python import cp_model
@@ -54,6 +55,29 @@ def split_periods_into_blocks(total_periods: int) -> list[int]:
 
 
 def solve_timetable(payload: dict) -> dict:
+    tables = payload.get("tables") or {}
+    timeslots = tables.get("timeslot") or []
+    has_p12 = any(int(float(ts.get("period", 0) or 0)) > 11 for ts in timeslots)
+
+    # Pass 1: Keep all classes within Periods 1-11 (at most 10 non-lunch periods/day,
+    # zero Period 12 evening slots) while preferring Periods 1-10.
+    if has_p12:
+        p11_tables = dict(tables)
+        p11_tables["timeslot"] = [
+            ts for ts in timeslots if int(float(ts.get("period", 0) or 0)) <= 11
+        ]
+        p11_payload = dict(payload)
+        p11_payload["tables"] = p11_tables
+        res = _solve_single_pass(p11_payload, polish_sec=1.0)
+        if res["status"] in ("OPTIMAL", "FEASIBLE"):
+            return res
+        # Pass 2 fallback: only allow Period 12 if Periods 1-11 is genuinely infeasible/unknown
+        return _solve_single_pass(payload, polish_sec=1.0)
+
+    return _solve_single_pass(payload, polish_sec=1.0)
+
+
+def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
     started = time.perf_counter()
 
     tables = payload.get("tables") or {}
@@ -345,6 +369,7 @@ def solve_timetable(payload: dict) -> dict:
         days_in_domain = sorted({c // DAY_STRIDE for c in valid_starts})
         if len(days_in_domain) == 1:
             d_idx = days_in_domain[0]
+            day_expr = d_idx
             for gid in ev["group_ids"]:
                 group_day_terms[(gid, d_idx)].append(length)
             event_day_terms[(ev["event_id"], d_idx)].append(1)
@@ -352,6 +377,7 @@ def solve_timetable(payload: dict) -> dict:
             day_var = model.NewIntVarFromDomain(
                 cp_model.Domain.FromValues(days_in_domain), f"d_{b_idx}"
             )
+            day_expr = day_var
             model.AddDivisionEquality(day_var, s_var, DAY_STRIDE)
             day_bools = []
             for d_idx in days_in_domain:
@@ -363,6 +389,18 @@ def solve_timetable(payload: dict) -> dict:
                     group_day_terms[(gid, d_idx)].append(length * db)
                 event_day_terms[(ev["event_id"], d_idx)].append(db)
             model.AddExactlyOne(day_bools)
+
+        # Soft preference: strongly prefer Periods 1-10; penalize Period 11 and heavily penalize Period 12
+        max_possible_end = max((c % DAY_STRIDE) + length - 1 for c in valid_starts)
+        if max_possible_end >= 11:
+            end_period_expr = s_var - day_expr * DAY_STRIDE + (length - 1)
+            p11_used = model.NewBoolVar(f"p11_{b_idx}")
+            model.Add(end_period_expr <= 10).OnlyEnforceIf(p11_used.Not())
+            objective_terms.append(-10 * p11_used)
+            if max_possible_end >= 12:
+                p12_used = model.NewBoolVar(f"p12_{b_idx}")
+                model.Add(end_period_expr <= 11).OnlyEnforceIf(p12_used.Not())
+                objective_terms.append(-40 * p12_used)
 
         # Teacher assignment & no-overlap
         teachers_b = blk["teachers"]
@@ -431,7 +469,32 @@ def solve_timetable(payload: dict) -> dict:
     solver.parameters.max_time_in_seconds = time_limit_sec
     solver.parameters.num_search_workers = max(1, num_workers)
 
-    status_code = solver.Solve(model)
+    # Once a feasible 0-conflict schedule is found, allow up to 1.5s of polish to
+    # minimize late periods (P11/P12) while keeping total solve time well under 5s.
+    class PolishCallback(cp_model.CpSolverSolutionCallback):
+        def __init__(self, polish_sec: float = 1.5):
+            super().__init__()
+            self.polish_sec = polish_sec
+            self._timer = None
+
+        def on_solution_callback(self):
+            if self._timer is None:
+                self._timer = threading.Timer(self.polish_sec, self.StopSearch)
+                self._timer.daemon = True
+                self._timer.start()
+
+        def cancel_timer(self):
+            if self._timer is not None:
+                self._timer.cancel()
+
+    if objective_terms:
+        cb = PolishCallback(polish_sec=min(polish_sec, max(0.5, time_limit_sec * 0.25)))
+        try:
+            status_code = solver.Solve(model, cb)
+        finally:
+            cb.cancel_timer()
+    else:
+        status_code = solver.Solve(model)
     elapsed_ms = int((time.perf_counter() - started) * 1000)
 
     status_map = {
@@ -524,12 +587,86 @@ def solve_timetable(payload: dict) -> dict:
                     }
                 )
 
+    # Build structured Thai explanations whenever any group uses Period 11 or 12
+    p1_to_10_capacity = sum(
+        1
+        for day in day_order
+        for s in slots_by_day[day]
+        if s["period"] <= 10
+    )
+    ts_period_by_id = {
+        s["timeslot_id"]: s["period"]
+        for day in day_order
+        for s in slots_by_day[day]
+    }
+    group_rows = defaultdict(list)
+    for r in result_rows:
+        group_rows[r["group_id"]].append(r)
+
+    late_period_notices = []
+    for gid in groups_by_id:
+        g_rows = group_rows.get(gid, [])
+        if not g_rows:
+            continue
+        periods_used = [ts_period_by_id.get(r["timeslot_id"], 0) for r in g_rows]
+        p11_count = sum(1 for p in periods_used if p == 11)
+        p12_count = sum(1 for p in periods_used if p == 12)
+        if p11_count == 0 and p12_count == 0:
+            continue
+
+        total_p = len(g_rows)
+        g_name = str(groups_by_id[gid].get("group_name") or gid)
+        max_p = max(periods_used)
+
+        if total_p > p1_to_10_capacity:
+            reason_code = "EXCEEDS_P10_WEEKLY_CAPACITY"
+            if p12_count > 0:
+                msg = (
+                    f"กลุ่มเรียน {gid} ({g_name}) มีภาระเรียนรวม {total_p} คาบ/สัปดาห์ "
+                    f"ซึ่งเกินความจุของคาบ 1–10 ({p1_to_10_capacity} คาบ/สัปดาห์ หลังหักพักกลางวันคาบ 5) "
+                    f"ระบบจึงจัดลงคาบ 11 จำนวน {p11_count} คาบ และคาบ 12 จำนวน {p12_count} คาบ"
+                )
+            else:
+                msg = (
+                    f"กลุ่มเรียน {gid} ({g_name}) มีภาระเรียนรวม {total_p} คาบ/สัปดาห์ "
+                    f"ซึ่งเกินความจุของคาบ 1–10 ({p1_to_10_capacity} คาบ/สัปดาห์ หลังหักพักกลางวันคาบ 5) "
+                    f"ระบบจึงจำเป็นต้องจัดลงคาบ 11 จำนวน {p11_count} คาบ โดยแต่ละวันยังคงเรียนไม่เกิน 10 คาบ/วัน"
+                )
+        else:
+            reason_code = "AVOID_CONFLICT_OR_CONTIGUOUS_BLOCK"
+            if p12_count > 0:
+                msg = (
+                    f"กลุ่มเรียน {gid} ({g_name}) ใช้คาบ 11 จำนวน {p11_count} คาบ และคาบ 12 จำนวน {p12_count} คาบ "
+                    f"เพื่อหลีกเลี่ยงการชนกันของครูผู้สอน/ห้องเรียน และคงคาบเรียนต่อเนื่องไม่ให้คร่อมพักกลางวันคาบ 5"
+                )
+            else:
+                msg = (
+                    f"กลุ่มเรียน {gid} ({g_name}) ใช้คาบ 11 จำนวน {p11_count} คาบ "
+                    f"เพื่อหลีกเลี่ยงการชนกันของครูผู้สอน/ห้องเรียน และคงคาบเรียนต่อเนื่องไม่ให้คร่อมพักกลางวันคาบ 5 "
+                    f"โดยแต่ละวันยังคงเรียนไม่เกิน 10 คาบ/วัน (คาบ 11 คือคาบเรียนที่ 10 ของวัน)"
+                )
+
+        late_period_notices.append(
+            {
+                "group_id": gid,
+                "group_name": g_name,
+                "totalPeriods": total_p,
+                "p1to10Capacity": p1_to_10_capacity,
+                "p11Count": p11_count,
+                "p12Count": p12_count,
+                "maxPeriodUsed": max_p,
+                "reasonCode": reason_code,
+                "message": msg,
+            }
+        )
+
     return {
         "status": status_str,
         "elapsedMs": elapsed_ms,
         "seed": seed,
         "rows": result_rows,
         "events": result_events,
+        "latePeriodNotices": late_period_notices,
         "diagnosis": None,
     }
 

@@ -226,6 +226,7 @@ class FirebaseRtdbStore {
     }
     copy.rows = Array.isArray(copy.rows) ? copy.rows : []
     copy.events = Array.isArray(copy.events) ? copy.events : []
+    copy.latePeriodNotices = Array.isArray(copy.latePeriodNotices) ? copy.latePeriodNotices : []
     return copy
   }
 
