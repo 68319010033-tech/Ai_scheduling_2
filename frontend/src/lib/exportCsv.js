@@ -59,16 +59,17 @@ const META = {
   NOTREG: ['error', 'C03', 'กลุ่มเรียนวิชาที่ไม่ได้ลงทะเบียน'],
   NOTEACH: ['error', 'C08', 'ครูสอนวิชาที่ไม่อยู่ในตาราง teach'],
   COUNT: ['error', 'C01', 'จำนวนคาบไม่เท่ากับ ทฤษฎี + ปฏิบัติ'],
+  ROOM_MISMATCH: ['error', 'ห้อง', 'รหัสห้องใน CSV ไม่ตรงกับผลจัดตาราง'],
+  ADVISOR_MISMATCH: ['error', 'โฮมรูม', 'ครูโฮมรูมใน CSV ไม่ตรงกับครูที่ปรึกษาในผลจัดตาราง'],
   NOROOM: ['error', 'ห้อง', 'วิชาที่ต้องใช้ห้องแต่ไม่มีรหัสห้อง'],
   NOREF: ['warn', 'อ้างอิง', 'ไม่มีข้อมูลนำเข้าให้เทียบ จึงข้ามการตรวจ ID'],
 }
 
 export function checkOutput(text, tables = {}, scheduleRows = []) {
   const rowKey = (values) => JSON.stringify(values.map(clean))
-  const roomless = new Map(
-    scheduleRows.filter((row) => !clean(row.room_id) && ['homeroom', 'activity'].includes(row.kind))
-      .map((row) => [rowKey(OUTPUT_HEADER.map((key) => row[key])), row.kind]),
-  )
+  const sourceByLesson = new Map(scheduleRows.map((row) => [
+    rowKey([row.group_id, row.timeslot_id, row.subject_id]), row,
+  ]))
   const found = {}
   const hit = (code, msg) => (found[code] ||= []).push(msg)
 
@@ -131,9 +132,19 @@ export function checkOutput(text, tables = {}, scheduleRows = []) {
     const [G, S, SUB, TEA, R] = cells.map((c) => c.trim())
     const where = `บรรทัด ${line}: ${G} คาบ ${S}`
     if (!G || !S || !SUB || !TEA) return hit('BLANK', `บรรทัด ${line}`)
-    const eventKind = roomless.get(rowKey([G, S, SUB, TEA, R]))
-    const homeroom = eventKind === 'homeroom' && SUB === 'HOMEROOM'
-    if (!R && !homeroom && eventKind !== 'activity') hit('NOROOM', `${where} (${SUB})`)
+    const source = sourceByLesson.get(rowKey([G, S, SUB]))
+    const homeroom = source?.kind === 'homeroom' && SUB === 'HOMEROOM'
+    const expectedRoom = clean(source?.room_id)
+    const expectedTeacher = clean(source?.teacher_id)
+    const roomlessActivity = source?.kind === 'activity' && TEA === expectedTeacher && !expectedRoom
+    if (homeroom && TEA !== expectedTeacher) {
+      hit('ADVISOR_MISMATCH', `${where}: ควรเป็นครู ${expectedTeacher} แต่พบ ${TEA}`)
+    }
+    if (source && R !== expectedRoom) {
+      hit('ROOM_MISMATCH', `${where} (${SUB}): ผลจัดตาราง ${expectedRoom || 'ไม่มีห้อง'} · CSV ${R || 'ไม่มีห้อง'}`)
+    } else if (!R && !homeroom && !roomlessActivity) {
+      hit('NOROOM', `${where} (${SUB})`)
+    }
 
     const unknown = (set, v, label) => set.size && v && !set.has(v) && hit('UNKNOWN', `บรรทัด ${line}: ${label} ${v}`)
     unknown(groups, G, 'group_id')
@@ -149,7 +160,7 @@ export function checkOutput(text, tables = {}, scheduleRows = []) {
     groupSlot.set(gk, full)
 
     const tk = `${TEA}|${S}`
-    const tev = `${SUB}|${R}`
+    const tev = homeroom ? `${SUB}|${G}` : `${SUB}|${R}`
     if (teacherSlot.has(tk) && teacherSlot.get(tk) !== tev) hit('TEACHER_CLASH', `${where}: ครู ${TEA}`)
     else teacherSlot.set(tk, tev)
 
