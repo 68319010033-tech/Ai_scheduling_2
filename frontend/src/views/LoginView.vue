@@ -431,7 +431,10 @@ const FIELD = 'mt-1 w-full min-h-12 rounded-xl border bg-[#fbfdfc] px-3 py-2.5 f
   background: transparent !important;
 }
 
-.google-sign-in[data-dark] :deep(iframe) {
+/* Google's embedded button includes an outer gutter. Mask it relative to the iframe,
+   since the surrounding widget can be narrower than the iframe itself. */
+.google-sign-in[data-dark] :deep(iframe[src^="https://accounts.google.com/gsi/button"]) {
+  clip-path: inset(2px 10px round 4px);
   display: block;
   background: transparent;
   color-scheme: dark;
