@@ -391,6 +391,13 @@ const en = {
   'ลิงก์นี้ใช้ไม่ได้แล้วหรือหมดอายุ กรุณาขอลิงก์ใหม่': 'This link is invalid or expired. Request a new one.',
   'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบแล้วรีเฟรชหน้า': 'Cannot connect to the server. Check your connection and refresh.',
   'ส่งข้อมูลไม่สำเร็จ': 'Failed to submit data', 'อ่านไฟล์ไม่ได้': 'Unable to read file',
+  'กำลังเตรียมพื้นที่ทำงาน': 'Preparing your workspace',
+  'กำลังตรวจสอบการเชื่อมต่อและเตรียมระบบจัดตารางสอน โปรดรอสักครู่': 'Checking the connection and preparing your scheduling workspace. Please wait.',
+  'กำลังเชื่อมต่อเซิร์ฟเวอร์': 'Connecting to server',
+  'การเชื่อมต่อครั้งแรกหลังเซิร์ฟเวอร์พักการทำงาน อาจใช้เวลาประมาณ 30 วินาที': 'The first connection after the server wakes up may take around 30 seconds.',
+  'ตรวจสอบข้อมูล': 'Review data',
+  'จัดตารางอัตโนมัติ': 'Automatic scheduling',
+  'ส่งออกผลลัพธ์': 'Export results',
   'กำลังเปิดหน้าต่างพิมพ์…': 'Opening print dialog…'
 
 }
