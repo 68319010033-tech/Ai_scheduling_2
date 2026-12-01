@@ -1,8 +1,22 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import AppShell from '../components/AppShell.vue'
+
+const placeholder = () => import('../views/PlaceholderView.vue')
 
 export default createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', component: () => import('../views/HomeView.vue') },
+    {
+      path: '/',
+      component: AppShell,
+      children: [
+        { path: '', component: () => import('../views/HomeView.vue'), meta: { title: 'หน้าหลัก' } },
+        { path: 'upload', component: placeholder, meta: { title: 'นำเข้าข้อมูล' } },
+        { path: 'validate', component: placeholder, meta: { title: 'ตรวจสอบข้อมูล' } },
+        { path: 'generate', component: placeholder, meta: { title: 'จัดตารางสอน' } },
+        { path: 'timetable', component: placeholder, meta: { title: 'ตารางสอน' } },
+        { path: 'export', component: placeholder, meta: { title: 'ส่งออก' } },
+      ],
+    },
   ],
 })

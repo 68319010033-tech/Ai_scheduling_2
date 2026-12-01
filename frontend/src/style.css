@@ -1,1 +1,26 @@
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Noto Sans Thai", system-ui, sans-serif;
+  --font-formal: "Sarabun", "Noto Sans Thai", system-ui, sans-serif;
+  --color-primary-50: #ecfdf5;
+  --color-primary-600: #059669;
+  --color-primary-700: #047857;
+  --color-primary-900: #064e3b;
+}
+
+body {
+  background: #f4f8f6;
+  line-height: 1.7;
+}
+h1, h2, h3 {
+  line-height: 1.35;
+  color: var(--color-primary-900);
+}
+:focus-visible {
+  outline: 2px solid #047857;
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
