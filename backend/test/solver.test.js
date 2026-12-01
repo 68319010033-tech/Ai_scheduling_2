@@ -24,6 +24,9 @@ test('CP-SAT solver produces valid baseline schedule within 5s', async () => {
   assert.ok(['OPTIMAL', 'FEASIBLE'].includes(result.status), `Unexpected status: ${result.status}`)
   assert.ok(result.elapsedMs < 5000, `Expected < 5000ms, got ${result.elapsedMs}ms`)
   assert.equal(result.rows.length, 20) // 2 groups * (3 + 2 + 3 + 2) = 20 rows
+  assert.equal(result.analytics?.totalRows, 20)
+  assert.equal(result.analytics?.p12Rows, 0)
+  assert.ok(result.analytics?.teacherLoad?.activeTeachers >= 1)
 
   const validation = validateSchedule({
     tables: cleaned.tables,

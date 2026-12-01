@@ -135,14 +135,16 @@ def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
     for day in day_order:
         slots_by_day[day].sort(key=lambda x: x["period"])
         d_idx = day_to_idx[day]
-        for s in slots_by_day[day]:
-            coord = d_idx * DAY_STRIDE + s["period"]
+        for pos, s in enumerate(slots_by_day[day]):
+            coord = d_idx * DAY_STRIDE + pos
+            s["pos"] = pos
             s["coord"] = coord
             coord_to_slot[coord] = s
             if is_tuesday(day) and s["period"] == 8:
                 tue_p8_coords.append(coord)
 
-    # Precompute valid start coordinates per (length, wed_8_9_only)
+    # Precompute valid start coordinates per (length, wed_8_9_only).
+    # Blocks may bridge cleanly across the Period 5 lunch break (P4 -> P6) with the same teacher & room.
     def build_valid_starts(length: int, wed_8_9_only: bool = False) -> list[int]:
         starts = []
         for day in day_order:
@@ -151,8 +153,12 @@ def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
             day_slots = slots_by_day[day]
             for i in range(len(day_slots) - length + 1):
                 chunk = day_slots[i : i + length]
-                # Strictly consecutive periods (automatically never crosses period 5 lunch)
-                if all(chunk[k]["period"] == chunk[0]["period"] + k for k in range(length)):
+                contiguous_or_lunch = all(
+                    (chunk[k]["period"] == chunk[k - 1]["period"] + 1)
+                    or (chunk[k - 1]["period"] == 4 and chunk[k]["period"] == 6)
+                    for k in range(1, length)
+                )
+                if contiguous_or_lunch:
                     if wed_8_9_only:
                         if not all(c["period"] in (8, 9) for c in chunk):
                             continue
@@ -266,6 +272,75 @@ def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
                     "wed_8_9_only": False,
                 }
             )
+
+    # Pre-flight mathematical bottleneck checks (instant pinpoint Thai diagnosis before CP-SAT)
+    total_avail_slots = sum(len(slots_by_day[d]) for d in day_order)
+    max_group_weekly = sum(min(10, len(slots_by_day[d])) for d in day_order)
+    leader_ids_pre = {
+        tid for tid, t in teachers_by_id.items() if is_leader_role(t.get("role", ""))
+    }
+
+    group_total_demand = defaultdict(int)
+    teacher_forced_demand = defaultdict(int)
+    total_room_demand = 0
+
+    for ev in events:
+        p = ev["total_periods"]
+        for gid in ev["group_ids"]:
+            group_total_demand[gid] += p
+        if len(ev["eligible_teachers"]) == 1:
+            teacher_forced_demand[ev["eligible_teachers"][0]] += p
+        if not ev["roomless"]:
+            total_room_demand += p
+
+    for gid, load in group_total_demand.items():
+        if load > max_group_weekly:
+            g_name = str(groups_by_id[gid].get("group_name") or gid)
+            return {
+                "status": "INFEASIBLE",
+                "elapsedMs": int((time.perf_counter() - started) * 1000),
+                "rows": [],
+                "events": [],
+                "latePeriodNotices": [],
+                "analytics": None,
+                "diagnosis": (
+                    f"กลุ่มเรียน {gid} ({g_name}) มีภาระเรียนรวม {load} คาบ/สัปดาห์ "
+                    f"เกินความจุสูงสุดที่จัดได้ ({max_group_weekly} คาบ/สัปดาห์ ภายใต้เงื่อนไขไม่เกิน 10 คาบ/วัน)"
+                ),
+            }
+
+    for tid, load in teacher_forced_demand.items():
+        t_avail = total_avail_slots - (
+            len(tue_p8_coords) if rule_leader_meeting and tid in leader_ids_pre else 0
+        )
+        if load > t_avail:
+            t_name = str(teachers_by_id[tid].get("teacher_name") or tid)
+            return {
+                "status": "INFEASIBLE",
+                "elapsedMs": int((time.perf_counter() - started) * 1000),
+                "rows": [],
+                "events": [],
+                "latePeriodNotices": [],
+                "analytics": None,
+                "diagnosis": (
+                    f"ครูผู้สอน {tid} ({t_name}) มีภาระสอนบังคับ {load} คาบ/สัปดาห์ "
+                    f"เกินจำนวนคาบว่างที่สอนได้ทั้งหมด ({t_avail} คาบ/สัปดาห์)"
+                ),
+            }
+
+    if all_room_ids and total_room_demand > len(all_room_ids) * total_avail_slots:
+        return {
+            "status": "INFEASIBLE",
+            "elapsedMs": int((time.perf_counter() - started) * 1000),
+            "rows": [],
+            "events": [],
+            "latePeriodNotices": [],
+            "analytics": None,
+            "diagnosis": (
+                f"จำนวนคาบที่ต้องใช้ห้องเรียนรวม ({total_room_demand} คาบ) "
+                f"เกินความจุห้องเรียนทั้งหมด ({len(all_room_ids)} ห้อง × {total_avail_slots} คาบ = {len(all_room_ids) * total_avail_slots} คาบ)"
+            ),
+        }
 
     # Expand events into contiguous session blocks
     blocks = []
@@ -391,19 +466,47 @@ def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
             model.AddExactlyOne(day_bools)
 
         # Soft preference: pack classes into earlier empty slots first (P1-10),
-        # strongly penalize Period 11, and heavily penalize Period 12.
-        end_period_expr = s_var - day_expr * DAY_STRIDE + (length - 1)
-        objective_terms.append(-end_period_expr)
+        # strongly penalize Period 11, heavily penalize Period 12, and slightly prefer unbroken blocks.
+        end_pos_expr = s_var - day_expr * DAY_STRIDE + (length - 1)
+        objective_terms.append(-end_pos_expr)
 
-        max_possible_end = max((c % DAY_STRIDE) + length - 1 for c in valid_starts)
-        if max_possible_end >= 11:
+        # Determine the highest actual period reachable by this block
+        end_periods = [coord_to_slot[c + length - 1]["period"] for c in valid_starts]
+        max_possible_end_p = max(end_periods)
+        if max_possible_end_p >= 11:
+            p10_max_pos = max(
+                (coord_to_slot[c + length - 1]["pos"] for c in valid_starts if coord_to_slot[c + length - 1]["period"] <= 10),
+                default=-1,
+            )
             p11_used = model.NewBoolVar(f"p11_{b_idx}")
-            model.Add(end_period_expr <= 10).OnlyEnforceIf(p11_used.Not())
+            model.Add(end_pos_expr <= p10_max_pos).OnlyEnforceIf(p11_used.Not())
             objective_terms.append(-20 * p11_used)
-            if max_possible_end >= 12:
+            if max_possible_end_p >= 12:
+                p11_max_pos = max(
+                    (coord_to_slot[c + length - 1]["pos"] for c in valid_starts if coord_to_slot[c + length - 1]["period"] <= 11),
+                    default=-1,
+                )
                 p12_used = model.NewBoolVar(f"p12_{b_idx}")
-                model.Add(end_period_expr <= 11).OnlyEnforceIf(p12_used.Not())
+                model.Add(end_pos_expr <= p11_max_pos).OnlyEnforceIf(p12_used.Not())
                 objective_terms.append(-80 * p12_used)
+
+        # Slight penalty (-2) when a block bridges across lunch (P4 -> P6) so CP-SAT prefers unbroken blocks unless needed
+        lunch_bridge_starts = [
+            c for c in valid_starts
+            if coord_to_slot[c]["period"] <= 4 and coord_to_slot[c + length - 1]["period"] >= 6
+        ]
+        if lunch_bridge_starts and len(lunch_bridge_starts) < len(valid_starts):
+            crosses_lunch = model.NewBoolVar(f"xl_{b_idx}")
+            start_pos_expr = s_var - day_expr * DAY_STRIDE
+            # A block crosses lunch iff it starts <= P4 (pos <= 3) AND ends >= P6 (pos >= 4)
+            starts_am = model.NewBoolVar(f"am_{b_idx}")
+            ends_pm = model.NewBoolVar(f"pm_{b_idx}")
+            model.Add(start_pos_expr <= 3).OnlyEnforceIf(starts_am)
+            model.Add(start_pos_expr >= 4).OnlyEnforceIf(starts_am.Not())
+            model.Add(end_pos_expr >= 4).OnlyEnforceIf(ends_pm)
+            model.Add(end_pos_expr <= 3).OnlyEnforceIf(ends_pm.Not())
+            model.Add(crosses_lunch >= starts_am + ends_pm - 1)
+            objective_terms.append(-2 * crosses_lunch)
 
         # Teacher assignment & no-overlap
         teachers_b = blk["teachers"]
@@ -663,6 +766,94 @@ def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
             }
         )
 
+    # Compute quantitative schedule quality KPIs (analytics)
+    total_rows = len(result_rows)
+    p11_total = sum(1 for r in result_rows if ts_period_by_id.get(r["timeslot_id"], 0) == 11)
+    p12_total = sum(1 for r in result_rows if ts_period_by_id.get(r["timeslot_id"], 0) == 12)
+    within_p10_pct = (
+        round(((total_rows - p11_total - p12_total) / total_rows) * 100, 1)
+        if total_rows > 0
+        else 100.0
+    )
+
+    lunch_bridged_blocks = sum(
+        1
+        for ev_out in result_events
+        if ev_out["periods"] and min(ev_out["periods"]) <= 4 and max(ev_out["periods"]) >= 6
+    )
+
+    # Room utilization (shared events counted once per room-slot)
+    occupied_room_slots = set()
+    for ev_out in result_events:
+        if ev_out["room_id"]:
+            for s_id in ev_out["timeslot_ids"]:
+                occupied_room_slots.add((ev_out["room_id"], s_id))
+    total_room_slots = len(all_room_ids) * total_avail_slots
+    room_util_pct = (
+        round((len(occupied_room_slots) / total_room_slots) * 100, 1)
+        if total_room_slots > 0
+        else 0.0
+    )
+
+    # Teacher workload distribution (shared events counted once)
+    teacher_loads = defaultdict(int)
+    for ev_out in result_events:
+        if ev_out["teacher_id"]:
+            teacher_loads[ev_out["teacher_id"]] += len(ev_out["timeslot_ids"])
+
+    if teacher_loads:
+        busiest_tid, busiest_load = max(teacher_loads.items(), key=lambda kv: kv[1])
+        teacher_summary = {
+            "activeTeachers": len(teacher_loads),
+            "minPeriods": min(teacher_loads.values()),
+            "avgPeriods": round(sum(teacher_loads.values()) / len(teacher_loads), 1),
+            "maxPeriods": busiest_load,
+            "busiestTeacherId": busiest_tid,
+            "busiestTeacherName": str(teachers_by_id.get(busiest_tid, {}).get("teacher_name") or busiest_tid),
+        }
+    else:
+        teacher_summary = {
+            "activeTeachers": 0,
+            "minPeriods": 0,
+            "avgPeriods": 0.0,
+            "maxPeriods": 0,
+            "busiestTeacherId": None,
+            "busiestTeacherName": None,
+        }
+
+    # Internal idle gaps per group (empty non-lunch slots strictly between first and last class of a day)
+    ts_day_pos = {
+        s["timeslot_id"]: (day, s["pos"])
+        for day in day_order
+        for s in slots_by_day[day]
+    }
+    total_internal_gaps = 0
+    for gid, g_rows in group_rows.items():
+        by_day = defaultdict(list)
+        for r in g_rows:
+            dp = ts_day_pos.get(r["timeslot_id"])
+            if dp:
+                by_day[dp[0]].append(dp[1])
+        for positions in by_day.values():
+            if len(positions) >= 2:
+                span = max(positions) - min(positions) + 1
+                total_internal_gaps += max(0, span - len(set(positions)))
+
+    analytics = {
+        "totalRows": total_rows,
+        "totalBlocks": len(result_events),
+        "withinP10Percent": within_p10_pct,
+        "p11Rows": p11_total,
+        "p12Rows": p12_total,
+        "lunchBridgedBlocks": lunch_bridged_blocks,
+        "roomUtilizationPercent": room_util_pct,
+        "teacherLoad": teacher_summary,
+        "groupGaps": {
+            "totalInternalGaps": total_internal_gaps,
+            "avgGapsPerGroup": round(total_internal_gaps / max(1, len(group_rows)), 1),
+        },
+    }
+
     return {
         "status": status_str,
         "elapsedMs": elapsed_ms,
@@ -670,6 +861,7 @@ def _solve_single_pass(payload: dict, polish_sec: float = 1.0) -> dict:
         "rows": result_rows,
         "events": result_events,
         "latePeriodNotices": late_period_notices,
+        "analytics": analytics,
         "diagnosis": None,
     }
 
