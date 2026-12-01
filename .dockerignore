@@ -1,0 +1,13 @@
+.git
+.gitignore
+node_modules
+backend/node_modules
+backend/.venv
+.venv
+.env
+backend/.env
+*serviceKey*.json
+*service-account*.json
+*.log
+__pycache__
+*.pyc

@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: ai-scheduling-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    region: singapore
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: DB_ADAPTER
+        value: firebase
+      - key: FIREBASE_DATABASE_URL
+        value: https://databasekang3-default-rtdb.asia-southeast1.firebasedatabase.app/
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: SELF_REGISTER
+        value: "true"
+      - key: SOLVER_TIME_LIMIT_SEC
+        value: "180"
+      - key: SOLVER_NUM_WORKERS
+        value: "1"
+      - key: SOLVER_MAX_CONCURRENT
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: APP_ORIGIN
+        sync: false
+      - key: COOKIE_SAMESITE
+        value: none
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: ระบบจัดตารางสอนอัตโนมัติ
+      - key: PASSWORD_RESET_TTL_MIN
+        value: "30"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
