@@ -19,6 +19,7 @@ const router = createRouter({
                 { path: 'generate', component: () => import('../views/GenerateView.vue'), meta: { title: 'จัดตารางสอน' } },
                 { path: 'timetable', component: () => import('../views/TimetableView.vue'), meta: { title: 'ตารางสอน' } },
                 { path: 'export', name: 'export', component: () => import('../views/ExportView.vue'), meta: { title: 'ส่งออกผลลัพธ์' } },
+                { path: 'guide', name: 'guide', component: () => import('../views/GuideView.vue'), meta: { title: 'คู่มือการใช้งาน' } },
             ],
         },
     ],
