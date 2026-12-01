@@ -1,4 +1,5 @@
 <script setup>
+import { locale } from '../lib/preferences'
 import { computed, nextTick, ref, watch } from 'vue'
 import {
   Download,
@@ -85,9 +86,24 @@ const badge = computed(() => {
 })
 const subjectCount = computed(() => new Set(viewCells.value.map((c) => c.subjectId)).size)
 const dayCount = computed(() => new Set(viewCells.value.map((c) => c.day).filter((d) => d >= 0)).size)
-const lateNotice = computed(() => kind.value === 'group'
-  ? sch.latePeriodNotices.find((notice) => String(notice.group_id) === entityId.value)?.message
-  : '')
+const lateNotice = computed(() => {
+  if (kind.value !== 'group') return ''
+  const notice = sch.latePeriodNotices.find((item) => String(item.group_id) === entityId.value)
+  if (!notice || locale.value !== 'en') return notice?.message ?? ''
+  const group = notice.group_name && notice.group_name !== notice.group_id
+    ? `${notice.group_id} (${notice.group_name})`
+    : notice.group_id
+  const usage = [
+    notice.p11Count > 0 ? `Period 11 × ${notice.p11Count}` : '',
+    notice.p12Count > 0 ? `Period 12 × ${notice.p12Count}` : '',
+  ].filter(Boolean).join(', ')
+  const reason = notice.reasonCode === 'EXCEEDS_P10_WEEKLY_CAPACITY'
+    ? `Its ${notice.totalPeriods} weekly teaching periods exceed the capacity of periods 1–10 after excluding lunch.`
+    : notice.reasonCode === 'AVOID_CONFLICT_OR_CONTIGUOUS_BLOCK'
+      ? 'The scheduler used later periods to avoid teacher or room conflicts and keep teaching blocks together.'
+      : ''
+  return [`Group ${group} uses later periods${usage ? ` (${usage})` : ''}.`, reason].filter(Boolean).join(' ')
+})
 const analyticsCards = computed(() => {
   const data = sch.analytics
   if (!data) return []
@@ -256,7 +272,7 @@ async function downloadImage() {
             <label class="block min-w-0 text-sm font-semibold text-slate-700">
               เลือก{{ currentKind.label }}
               <select v-model="entityId" class="mt-1.5 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal text-slate-800 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-100">
-                <option v-for="e in entities" :key="e.id" :value="e.id">{{ e.label }}</option>
+                <option v-for="e in entities" data-no-translate :key="e.id" :value="e.id">{{ e.label }}</option>
               </select>
             </label>
 
@@ -330,7 +346,7 @@ async function downloadImage() {
 
       <p v-if="lateNotice" role="status" class="flex items-start gap-3 rounded-xl bg-red-800 px-4 py-3 text-sm font-medium leading-6 text-white">
         <CircleAlert class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-        <span>{{ lateNotice }}</span>
+        <span data-no-translate>{{ lateNotice }}</span>
       </p>
 
       <section v-if="sch.masters && entityId" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -377,8 +393,8 @@ async function downloadImage() {
                 :style="blockStyle(b)" :aria-label="`${[b.subjectId, subjectName(b.subjectId)].filter(Boolean).join(' ')}, ${DAY_TH[b.day]}, ${hhmm(b.start)} ถึง ${hhmm(b.end)}`"
                 @click="open(b)">
                 <span class="font-bold [overflow-wrap:anywhere]">{{ b.subjectId }}</span>
-                <span v-if="subjectName(b.subjectId)" class="font-medium [overflow-wrap:anywhere]">{{ subjectName(b.subjectId) }}</span>
-                <span v-for="(line, li) in lines(b).filter(Boolean)" :key="li"
+                <span v-if="subjectName(b.subjectId)" :data-no-translate="b.subjectId === 'HOMEROOM' ? null : ''" class="font-medium [overflow-wrap:anywhere]">{{ subjectName(b.subjectId) }}</span>
+                <span v-for="(line, li) in lines(b).filter(Boolean)" :key="li" :data-no-translate="line.startsWith('ร่วมกับ ') ? null : ''"
                   class="opacity-80 [overflow-wrap:anywhere]">{{ line }}</span>
               </button>
             </div>

@@ -49,7 +49,7 @@ function isDuplicate(entry) {
             <li v-for="e in store.entries" :key="e.id" class="rounded-xl border border-slate-200 p-4">
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
-                  <p class="truncate font-semibold">{{ e.sourceName }}</p>
+                  <p data-no-translate class="truncate font-semibold">{{ e.sourceName }}</p>
                   <p v-if="!e.error" class="text-sm text-slate-500">
                     {{ e.sheets[e.sheetIndex].rows.length }} แถว · {{ e.sheets[e.sheetIndex].headers.length }} คอลัมน์
                   </p>
