@@ -476,8 +476,8 @@ async function downloadImage() {
 
     <dialog ref="dlg" aria-labelledby="timetable-lesson-title"
       class="m-auto w-[min(92vw,30rem)] rounded-2xl border border-slate-200 p-0 shadow-2xl backdrop:bg-black/40"
-      @click="onDialogClick" @close="selected = null">
-      <div v-if="selected" class="overflow-hidden">
+      @click="onDialogClick">
+      <div v-if="selected && sch.masters" class="overflow-hidden">
         <div class="flex items-start justify-between gap-4 bg-primary-800 p-5 text-white">
           <div>
             <p class="text-xs font-semibold uppercase tracking-wider text-primary-100">รายละเอียดคาบเรียน</p>

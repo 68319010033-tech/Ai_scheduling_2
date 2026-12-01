@@ -1,4 +1,4 @@
-﻿<script setup>
+<script setup>
 import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
@@ -121,38 +121,40 @@ watch(open, async (visible) => {
   </header>
 
   <!-- Mobile drawer -->
-  <div v-if="open" class="fixed inset-0 z-40 lg:hidden">
-    <div class="absolute inset-0 bg-black/40" @click="closeDrawer"></div>
-    <div id="mobile-navigation" ref="drawer" class="absolute inset-y-0 left-0 w-[85vw] max-w-xs overflow-y-auto bg-white p-4 shadow-xl" role="dialog" aria-modal="true" aria-label="เมนู">
-      <button ref="closeButton" class="mb-4 rounded-lg p-2 hover:bg-primary-50" aria-label="ปิดเมนู" @click="closeDrawer">
-        <X class="size-6" />
-      </button>
-      <nav class="space-y-1">
-        <RouterLink v-for="item in items" :key="item.to" :to="item.to" custom
-          v-slot="{ href, navigate, isActive, isExactActive }">
-          <a :href="href" @click="(event) => { navigate(event); if (isExactActive) closeDrawer() }"
-            :aria-current="(item.to === '/' ? isExactActive : isActive) ? 'page' : undefined"
-            class="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium"
-            :class="(item.to === '/' ? isExactActive : isActive) ? 'bg-primary-50 text-primary-900' : 'text-slate-700 hover:bg-primary-50'">
-            <component :is="item.icon" class="size-5" />{{ item.label }}
-          </a>
-        </RouterLink>
-      </nav>
-      <div class="mt-4 border-t border-slate-200 pt-4">
-        <PreferencesMenu embedded />
-      </div>
-      <div v-if="auth.user" class="mt-4 border-t border-slate-200 pt-3">
-        <p class="truncate px-3 pb-1 text-sm text-slate-500">{{ auth.user.name || auth.user.email }}</p>
-        <button type="button" :disabled="leaving" @click="logout"
-          class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-slate-700 hover:bg-primary-50 disabled:opacity-40">
-          <LogOut class="size-5" />ออกจากระบบ
+  <Transition name="drawer" @before-leave="element => { element.inert = true }" @before-enter="element => { element.inert = false }">
+    <div v-if="open" class="fixed inset-0 z-40 lg:hidden">
+      <div class="absolute inset-0 bg-black/40" @click="closeDrawer"></div>
+      <div id="mobile-navigation" ref="drawer" class="absolute inset-y-0 left-0 w-[85vw] max-w-xs overflow-y-auto bg-white p-4 shadow-xl" role="dialog" aria-modal="true" aria-label="เมนู">
+        <button ref="closeButton" class="mb-4 rounded-lg p-2 hover:bg-primary-50" aria-label="ปิดเมนู" @click="closeDrawer">
+          <X class="size-6" />
         </button>
-        <p v-if="logoutError" role="alert" class="px-3 text-sm text-red-700">{{ logoutError }}</p>
+        <nav class="space-y-1">
+          <RouterLink v-for="item in items" :key="item.to" :to="item.to" custom
+            v-slot="{ href, navigate, isActive, isExactActive }">
+            <a :href="href" @click="(event) => { navigate(event); if (isExactActive) closeDrawer() }"
+              :aria-current="(item.to === '/' ? isExactActive : isActive) ? 'page' : undefined"
+              class="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium"
+              :class="(item.to === '/' ? isExactActive : isActive) ? 'bg-primary-50 text-primary-900' : 'text-slate-700 hover:bg-primary-50'">
+              <component :is="item.icon" class="size-5" />{{ item.label }}
+            </a>
+          </RouterLink>
+        </nav>
+        <div class="mt-4 border-t border-slate-200 pt-4">
+          <PreferencesMenu embedded />
+        </div>
+        <div v-if="auth.user" class="mt-4 border-t border-slate-200 pt-3">
+          <p class="truncate px-3 pb-1 text-sm text-slate-500">{{ auth.user.name || auth.user.email }}</p>
+          <button type="button" :disabled="leaving" @click="logout"
+            class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-slate-700 hover:bg-primary-50 disabled:opacity-40">
+            <LogOut class="size-5" />ออกจากระบบ
+          </button>
+          <p v-if="logoutError" role="alert" class="px-3 text-sm text-red-700">{{ logoutError }}</p>
+        </div>
       </div>
     </div>
-  </div>
+  </Transition>
 
-  <main class="px-4 pb-8 pt-20 sm:px-6 lg:ml-[76px] lg:pt-20">
+  <main class="workspace-content px-4 pb-8 pt-20 sm:px-6 lg:ml-[76px] lg:pt-20">
     <RouterView />
   </main>
 </template>

@@ -277,3 +277,49 @@ html.dark body {
 .dark .app-root [class*="border-amber-"] { border-color: #665536 !important; }
 .dark .app-root [class*="border-emerald-"],
 .dark .app-root [class*="border-green-"] { border-color: #365447 !important; }
+
+/* Keep motion on screen and opt in only when the user allows it. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .workspace-content > :first-child > header,
+  .auth-page .auth-form-side,
+  .app-root main:has(#pw) > section {
+    animation: page-arrival 220ms cubic-bezier(.16, 1, .3, 1);
+  }
+
+  @keyframes page-arrival {
+    from { opacity: .45; translate: 0 6px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+
+  .app-root dialog {
+    opacity: 0;
+    translate: 0 8px;
+    scale: .99;
+    transition: opacity 140ms ease, translate 180ms ease-out, scale 180ms ease-out,
+                display 180ms allow-discrete, overlay 180ms allow-discrete;
+  }
+  .app-root dialog[open] {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+  .app-root dialog:not([open]) { pointer-events: none; }
+  .app-root dialog::backdrop {
+    opacity: 0;
+    transition: opacity 140ms ease, display 180ms allow-discrete, overlay 180ms allow-discrete;
+  }
+  .app-root dialog[open]::backdrop { opacity: 1; }
+  @starting-style {
+    .app-root dialog[open] { opacity: 0; translate: 0 8px; scale: .99; }
+    .app-root dialog[open]::backdrop { opacity: 0; }
+  }
+
+  .drawer-enter-active,
+  .drawer-leave-active { transition: opacity 180ms ease; }
+  .drawer-enter-active #mobile-navigation,
+  .drawer-leave-active #mobile-navigation { transition: translate 180ms cubic-bezier(.2, .75, .25, 1); }
+  .drawer-enter-from,
+  .drawer-leave-to { opacity: 0; }
+  .drawer-enter-from #mobile-navigation,
+  .drawer-leave-to #mobile-navigation { translate: -100% 0; }
+}
