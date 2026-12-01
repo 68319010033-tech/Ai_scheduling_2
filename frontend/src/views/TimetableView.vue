@@ -410,10 +410,10 @@ async function downloadImage() {
           <p v-if="showMeetingHint" class="mt-2 text-sm text-slate-600">ดูช่วงประชุมหัวหน้าได้ในมุมมองครูผู้สอน โดยเลือกครูที่เป็นหัวหน้า</p>
         </fieldset>
 
-        <div class="overflow-x-auto p-3 sm:p-5">
+        <div class="timetable-viewport overflow-x-auto overscroll-x-contain p-1 sm:p-5">
           <div ref="wrap" data-theme-ignore class="schedule-grid min-w-[56rem] bg-white p-2 sm:p-3" :class="mode === 'formal' ? 'font-formal text-black' : ''">
             <div class="grid gap-1" :style="{ gridTemplateColumns: `5.5rem repeat(${periods.length}, minmax(0, 1fr))` }">
-              <div class="schedule-heading flex min-h-10 items-center px-2 text-sm font-bold"
+              <div class="schedule-day schedule-heading flex min-h-10 items-center px-2 text-sm font-bold"
                 :class="mode === 'formal' ? 'border border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
                 :style="{ gridRow: 1, gridColumn: 1 }">วัน</div>
               <div v-for="p in periods" :key="p" class="schedule-heading flex min-h-10 flex-col items-center justify-center px-1 py-1 text-center text-xs font-bold"
@@ -429,7 +429,7 @@ async function downloadImage() {
               </div>
 
               <template v-for="(d, di) in DAY_TH" :key="d">
-                <div class="schedule-heading flex min-h-20 items-center px-2 text-sm font-bold"
+                <div class="schedule-day schedule-heading flex min-h-20 items-center px-2 text-sm font-bold"
                   :class="mode === 'formal' ? 'border border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
                   :style="{ gridRow: di + 2, gridColumn: 1 }">{{ d }}</div>
                 <div v-for="p in periods" :key="`${d}-${p}`" class="schedule-empty min-h-20"
@@ -447,7 +447,7 @@ async function downloadImage() {
                 :style="blockStyle(b)" :aria-label="`${[b.subjectId, subjectName(b.subjectId)].filter(Boolean).join(' ')}, ${DAY_TH[b.day]}, ${hhmm(b.start)} ถึง ${hhmm(b.end)}`"
                 @click="open(b)">
                 <span class="font-bold [overflow-wrap:anywhere]">{{ b.subjectId }}</span>
-                <span v-if="subjectName(b.subjectId)" :data-no-translate="b.subjectId === 'HOMEROOM' ? null : ''" class="font-medium [overflow-wrap:anywhere]">{{ subjectName(b.subjectId) }}</span>
+                <span v-if="subjectName(b.subjectId)" :data-no-translate="b.subjectId === 'HOMEROOM' ? null : ''" class="schedule-subject-name font-medium [overflow-wrap:anywhere]">{{ subjectName(b.subjectId) }}</span>
                 <span v-for="(line, li) in lines(b).filter(Boolean)" :key="li" :data-no-translate="line.startsWith('ร่วมกับ ') ? null : ''"
                   class="opacity-80 [overflow-wrap:anywhere]">{{ line }}</span>
               </button>
@@ -486,7 +486,7 @@ async function downloadImage() {
           <div>
             <p class="text-xs font-semibold uppercase tracking-wider text-primary-100">รายละเอียดคาบเรียน</p>
             <h2 id="timetable-lesson-title" class="mt-1 text-xl font-bold">{{ selected.subjectId }}</h2>
-            <p class="mt-1 text-sm text-primary-100">{{ sch.masters.subjects[selected.subjectId] }}</p>
+            <p class="mt-1 text-sm text-primary-100">{{ subjectName(selected.subjectId) }}</p>
           </div>
           <button type="button" class="grid size-9 shrink-0 place-items-center rounded-lg text-white/80 transition hover:bg-white/10 hover:text-white" aria-label="ปิดหน้าต่าง" @click="dlg.close()">
             <X class="size-5" aria-hidden="true" />
@@ -513,3 +513,20 @@ async function downloadImage() {
     </dialog>
   </main>
 </template>
+<style scoped>
+@media (max-width: 47.999rem) {
+  .timetable-viewport .schedule-subject-name {
+    display: none;
+  }
+
+  .timetable-viewport .schedule-day {
+    position: sticky;
+    left: 0;
+    z-index: 20;
+  }
+
+  .timetable-viewport .font-formal .schedule-day {
+    background-color: white;
+  }
+}
+</style>
