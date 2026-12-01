@@ -1,0 +1,484 @@
+import { computed, ref, watch } from 'vue'
+
+const STORAGE_THEME = 'ai-scheduling-theme-v1'
+const STORAGE_LOCALE = 'ai-scheduling-locale-v1'
+
+function readStorage(key, fallback) {
+  try {
+    return localStorage.getItem(key) || fallback
+  } catch {
+    return fallback
+  }
+}
+
+export const theme = ref(readStorage(STORAGE_THEME, 'light') === 'dark' ? 'dark' : 'light')
+export const locale = ref(readStorage(STORAGE_LOCALE, 'th') === 'en' ? 'en' : 'th')
+
+const en = {
+  'หน้าหลัก': 'Home',
+  'นำเข้าข้อมูล': 'Upload data',
+  'ตรวจสอบข้อมูล': 'Validate data',
+  'ตรวจสอบและแก้ไขข้อมูล': 'Review and fix data',
+  'ตรวจสอบข้อมูล': 'Validate data',
+  'จัดตารางสอน': 'Generate timetable',
+  'ตารางสอน': 'Timetable',
+  'ส่งออก': 'Export',
+  'ส่งออกผลลัพธ์': 'Export results',
+  'ออกจากระบบ': 'Sign out',
+  'เปิดเมนู': 'Open menu',
+  'ปิดเมนู': 'Close menu',
+  'ย่อแถบเมนู': 'Collapse sidebar',
+  'ขยายแถบเมนู': 'Expand sidebar',
+  'ขั้นตอนการทำงาน': 'Workflow',
+  'ภาพรวมระบบจัดตารางสอน': 'Scheduling workspace overview',
+  'จัดการข้อมูล ตรวจสอบความพร้อม และติดตามการสร้างตารางสอนในหน้าเดียว': 'Manage data, check readiness, and track timetable generation in one place.',
+  'ขั้นตอนถัดไปของคุณ': 'Your next step',
+  'ตารางเรียนรายสัปดาห์': 'Weekly timetable',
+  'คาบเรียน': 'Lessons',
+  'ช่วงว่าง': 'Free periods',
+  'ไฟล์ข้อมูลที่พร้อม': 'Ready data files',
+  'สถานะชุดข้อมูล': 'Dataset status',
+  'สถานะการจัดตาราง': 'Scheduling status',
+  'บริการ Backend': 'Backend service',
+  'ขั้นตอนการทำงาน': 'Workflow steps',
+  'ดำเนินการตามลำดับเพื่อป้องกันข้อมูลไม่ครบ': 'Follow the steps in order to avoid missing data.',
+  'ขั้นตอนปัจจุบัน': 'Current step',
+  'ความพร้อมของข้อมูล': 'Data readiness',
+  'ข้อมูลครบทั้ง': 'All',
+  'ประเภทแล้ว': 'data types are ready',
+  'จัดการไฟล์ข้อมูล': 'Manage data files',
+  'การประมวลผลล่าสุด': 'Latest processing',
+  'สถานะงานจัดตารางสอน': 'Timetable job status',
+  'ระบบกำลังคำนวณตารางสอน สามารถติดตามรายละเอียดได้ที่หน้าจัดตาราง': 'The system is generating a timetable. Track progress on the Generate page.',
+  'สร้างตารางสำเร็จแล้ว สามารถเปิดดูหรือส่งออกผลลัพธ์ได้': 'Timetable generated successfully. You can view or export the result.',
+  'เมื่อยืนยันชุดข้อมูลแล้ว คุณสามารถเริ่มให้ระบบจัดตารางสอนได้': 'Once the dataset is confirmed, you can start generating the timetable.',
+  'ระบบจัดตารางสอนอัตโนมัติ': 'Automated timetable scheduling',
+  'นำเข้าข้อมูล': 'Upload data',
+  'เลือกไฟล์ CSV หรือ Excel จากนั้นตรวจประเภทของแต่ละไฟล์ก่อนดำเนินการต่อ': 'Choose CSV or Excel files, then confirm each file type before continuing.',
+  'เลือกไฟล์หรือลากไฟล์มาวางที่นี่': 'Choose files or drag and drop them here',
+  'รองรับ .csv .xlsx .xls เลือกได้หลายไฟล์': 'Supports .csv, .xlsx and .xls. Multiple files are allowed.',
+  'ไฟล์ที่เลือก': 'Selected files',
+  'ประเภทไฟล์': 'File type',
+  'แผ่นงาน': 'Worksheet',
+  'หัวตาราง:': 'Headers:',
+  'ยังไม่ได้เลือกประเภทไฟล์': 'File type has not been selected.',
+  'มีไฟล์ประเภทนี้มากกว่าหนึ่งไฟล์ กรุณาตรวจสอบ': 'More than one file has this type. Please check your selection.',
+  'ไปตรวจสอบข้อมูล': 'Review data',
+  'ยังขาด': 'Missing',
+  'ประเภท จึงไปขั้นตอนถัดไปไม่ได้': 'type(s). Complete them before continuing.',
+  'อ่านไฟล์ไม่ได้:': 'Unable to read file:',
+  'จัดตารางสอน': 'Generate timetable',
+  'กำหนดกฎและเงื่อนไขที่ต้องการ จากนั้นให้ระบบคำนวณตารางสอนให้อัตโนมัติ': 'Choose the rules and constraints you need, then let the system generate the timetable.',
+  'กำลังใช้งานโหมดจำลอง': 'Demo mode is active',
+  'ผลลัพธ์ที่ได้ไม่ได้มาจากตัวแก้ปัญหาจริง': 'This result was not produced by the actual solver.',
+  'ยังไม่มีชุดข้อมูลที่ยืนยันแล้ว': 'No confirmed dataset yet',
+  'กรุณานำเข้าข้อมูลให้ครบ ตรวจสอบข้อผิดพลาด และยืนยันชุดข้อมูลก่อนเริ่มจัดตารางสอน': 'Upload all required data, review errors, and confirm the dataset before generating a timetable.',
+  'ไปหน้าตรวจสอบข้อมูล': 'Go to data validation',
+  'กฎและเงื่อนไขการจัดตาราง': 'Scheduling rules and constraints',
+  'เปิดใช้เฉพาะเงื่อนไขที่ต้องการให้ระบบนำไปคำนวณ': 'Enable only the constraints you want the solver to apply.',
+  'เปิดทุกกฎ': 'Enable all rules',
+  'ปิดทุกกฎ': 'Disable all rules',
+  'เปลี่ยนกฎได้ก่อนเริ่มหรือหลังงานเสร็จ': 'You can change rules before starting or after the job finishes.',
+  'เปิดใช้งาน': 'Enabled',
+  'ปิดใช้งาน': 'Disabled',
+  'กำหนดครูที่ปรึกษาประจำกลุ่ม': 'Assign homeroom teachers',
+  'เลือกครูที่รับผิดชอบโฮมรูมของแต่ละกลุ่มให้ครบ': 'Choose a homeroom teacher for every group.',
+  'เลือกครูที่ปรึกษา': 'Select an advisor',
+  'ไม่พบรายชื่อครูในชุดข้อมูล กรุณากลับไปตรวจสอบไฟล์ข้อมูลครู': 'No teachers were found. Please check the teacher data file.',
+  'กรุณาเลือกครูที่ปรึกษาให้ครบทุกกลุ่มก่อนเริ่มจัดตาราง': 'Assign an advisor to every group before generating the timetable.',
+  'กำหนดครูที่ปรึกษาครบแล้ว': 'All homeroom teachers are assigned.',
+  'สถานะการจัดตาราง': 'Generation status',
+  'ไม่ทราบสถานะ': 'Unknown status',
+  'กำลังเตรียมข้อมูล': 'Preparing data',
+  'กำลังบันทึกการกำหนดครูที่ปรึกษาและเตรียมส่งงาน': 'Saving advisor assignments and preparing the job.',
+  'เวลาที่ใช้': 'Elapsed time',
+  'กำลังดำเนินการ': 'In progress',
+  'ผลลัพธ์นี้สร้างจากกฎชุดก่อนหน้า หากต้องการผลตามกฎปัจจุบัน กรุณาเริ่มจัดตารางใหม่': 'This result uses a previous rule set. Run the scheduler again to apply the current rules.',
+  'เกิดปัญหาระหว่างดำเนินการ': 'A problem occurred',
+  'ดูรายละเอียดเพิ่มเติม': 'View details',
+  'กฎที่เปิดใช้งาน': 'Enabled rules',
+  'ครูที่ปรึกษา': 'Homeroom teachers',
+  'เริ่มจัดตารางสอน': 'Generate timetable',
+  'เริ่มจัดตารางใหม่': 'Run again',
+  'ยกเลิกการจัดตาราง': 'Cancel generation',
+  'ดูตารางสอนที่สร้างแล้ว': 'View generated timetable',
+  'ต้องกำหนดครูที่ปรึกษาให้ครบก่อนจึงจะเริ่มได้': 'Assign all homeroom teachers before starting.',
+  'คำแนะนำ': 'Tips',
+  '• ตรวจสอบกฎให้ตรงกับข้อกำหนดของสถานศึกษา': '• Make sure the rules match your institution requirements.',
+  '• หากเปิดใช้โฮมรูม ต้องกำหนดครูที่ปรึกษาให้ครบทุกกลุ่ม': '• If homeroom is enabled, assign an advisor to every group.',
+  '• ระหว่างระบบกำลังประมวลผล จะไม่สามารถเปลี่ยนกฎได้': '• Rules cannot be changed while the solver is running.',
+  '• หากจัดตารางไม่สำเร็จ ลองตรวจสอบเงื่อนไขที่อาจขัดแย้งกัน': '• If generation fails, check for conflicting constraints.',
+  'ส่งออกผลลัพธ์': 'Export results',
+  'ตรวจสอบความถูกต้องของตารางก่อนดาวน์โหลด เลือกรูปแบบไฟล์ที่เหมาะกับการใช้งานได้จากหน้านี้': 'Review the timetable before downloading. Choose the file format that fits your needs.',
+  'มีชุดตารางพร้อมส่งออก': 'A timetable is ready to export',
+  'กำลังโหลด…': 'Loading…',
+  'โหลดข้อมูลใหม่': 'Reload data',
+  'โหมดจำลอง': 'Demo mode',
+  'ไฟล์ที่สร้างในโหมดนี้เป็นข้อมูลตัวอย่าง ไม่ใช่ผลจากตัวแก้ปัญหาจริง': 'Files created in demo mode contain sample data, not actual solver results.',
+  'กำลังเตรียมไฟล์สำหรับส่งออก': 'Preparing export files',
+  'กำลังโหลดตารางและตรวจสอบข้อมูลเบื้องต้น': 'Loading the timetable and checking the data.',
+  'โหลดข้อมูลไม่สำเร็จ': 'Unable to load data',
+  'ลองอีกครั้ง': 'Try again',
+  'ยังไม่มีผลลัพธ์ให้ส่งออก': 'No results to export yet',
+  'ต้องสร้างตารางสอนให้สำเร็จก่อน จึงจะสามารถตรวจสอบและดาวน์โหลดไฟล์ได้': 'Generate a timetable successfully before reviewing and downloading files.',
+  'ไปหน้าจัดตารางสอน': 'Go to timetable generation',
+  'ไฟล์พร้อมดาวน์โหลด': 'File ready to download',
+  'ต้องตรวจสอบไฟล์ก่อนดาวน์โหลด': 'Review the file before downloading',
+  'ผ่านการตรวจ': 'Validation passed',
+  'พบข้อผิดพลาด': 'Errors found',
+  'จำนวนแถว': 'Rows',
+  'รายการเรียนในไฟล์': 'Scheduled lessons',
+  'กลุ่มเรียน': 'Student groups',
+  'กลุ่มที่มีตารางเรียน': 'Groups with a timetable',
+  'คลาสเรียนร่วม': 'Shared classes',
+  'รายการที่เรียนร่วมกัน': 'Shared lessons',
+  'รายการที่ควรตรวจสอบ': 'Items to review',
+  'ประเภทปัญหา': 'Issue types',
+  'ไม่พบปัญหาจากการตรวจไฟล์ CSV': 'No issues found in the CSV file.',
+  'รูปแบบหัวคอลัมน์และข้อมูลที่ตรวจสอบผ่านเกณฑ์ของหน้าเว็บแล้ว': 'The column format and data passed the checks performed by this page.',
+  'ตัวอย่างข้อมูลก่อนส่งออก': 'Export preview',
+  'ตรวจดูข้อมูลจริงในไฟล์': 'Review the actual data in',
+  'แถว': 'rows',
+  '(ว่าง)': '(empty)',
+  'ไม่มีแถวข้อมูลสำหรับแสดงตัวอย่าง': 'There are no rows to preview.',
+  'แสดงตัวอย่างสูงสุด 8 แถว จากทั้งหมด': 'Showing up to 8 of',
+  'เลือกรูปแบบไฟล์ที่ต้องการ': 'Choose an export format',
+  'เลือกดาวน์โหลดหรือพิมพ์ตามรูปแบบการใช้งาน': 'Download or print in the format you need.',
+  'พร้อมส่งออก': 'Ready to export',
+  'มีข้อควรตรวจสอบ': 'Needs review',
+  'ไฟล์ CSV': 'CSV file',
+  'เหมาะสำหรับนำข้อมูลไปเปิดใน Excel หรือระบบอื่น': 'Best for opening the data in Excel or other systems.',
+  'ดาวน์โหลด CSV': 'Download CSV',
+  'ปิดใช้งานจนกว่าจะแก้ข้อผิดพลาด': 'Disabled until errors are fixed',
+  'ไฟล์ Excel': 'Excel file',
+  'ดาวน์โหลดตารางเรียนในรูปแบบสมุดงาน Excel': 'Download the timetable as an Excel workbook.',
+  'ดาวน์โหลด Excel': 'Download Excel',
+  'ต้องมีข้อมูล timeslot ในชุดข้อมูล': 'The dataset must include timeslot data.',
+  'พิมพ์ / PDF': 'Print / PDF',
+  'เลือกกลุ่ม ครู หรือห้อง แล้วพิมพ์หรือบันทึกเป็น PDF': 'Select a group, teacher, or room, then print or save as PDF.',
+  'ตารางสอน': 'Timetable',
+  'ดูตารางตามกลุ่มเรียน ครูผู้สอน หรือห้องเรียน พร้อมดาวน์โหลดและบันทึกตารางไว้ใช้งานภายหลัง': 'View timetables by group, teacher, or room. Download and save them for later.',
+  'มีตารางสอนแล้ว': 'Timetable available',
+  'ตารางนี้เป็นข้อมูลตัวอย่าง ไม่ใช่ผลจากตัวแก้ปัญหาจริง': 'This is sample data, not a result from the actual solver.',
+  'ยังไม่มีตารางสอน': 'No timetable yet',
+  'เริ่มจัดตารางสอนก่อน หรือเลือกเปิดตารางที่เคยบันทึกไว้ด้านล่าง': 'Generate a timetable or open a previously saved one below.',
+  'ตารางสอนที่บันทึกไว้': 'Saved timetables',
+  'เลือกตารางเดิมเพื่อกลับมาเปิดดูได้': 'Select a saved timetable to open it again.',
+  'กำลังโหลดข้อมูลตารางสอน…': 'Loading timetable…',
+  'โหลดตารางสอนไม่สำเร็จ': 'Failed to load timetable',
+  'เลือกมุมมองตาราง': 'Choose a timetable view',
+  'ต้องการดูตารางของใคร?': 'Whose timetable would you like to view?',
+  'เลือกประเภทและชื่อที่ต้องการ ระบบจะแสดงตารางให้ทันที': 'Choose a category and name. The timetable will appear automatically.',
+  'แบบสี': 'Color',
+  'ทางการ': 'Formal',
+  'กำลังสร้างรูป…': 'Generating image…',
+  'ดาวน์โหลดรูป': 'Download image',
+  'รายการเรียน': 'Lessons',
+  'ช่วงเวลา': 'Time slots',
+  'วันที่มีเรียน': 'Days with lessons',
+  'วัน': 'Day',
+  'กำลังแสดงตารางของ': 'Currently viewing',
+  'เลือกช่องเรียนเพื่อดูรายละเอียดวิชา ครู ห้อง และเวลา': 'Select a lesson to see its subject, teacher, room, and time.',
+  'แยกสีตามวิชา': 'Color by subject',
+  'รูปแบบขาวดำสำหรับพิมพ์': 'Black and white for printing',
+  'พักกลางวัน': 'Lunch break',
+  'ไม่พบรายการเรียน': 'No lessons found',
+  'ไม่มีข้อมูลตารางสำหรับรายการที่เลือก': 'No timetable data for this selection.',
+  'บันทึกและเปิดตารางสอน': 'Save and open timetables',
+  'ตั้งชื่อเพื่อเก็บตารางนี้ไว้ และเปิดใช้งานอีกครั้งได้ภายหลัง': 'Name this timetable to save it and reopen it later.',
+  'จัดการข้อมูลตาราง': 'Manage timetable data',
+  'รายละเอียดคาบเรียน': 'Lesson details',
+  'ครูผู้สอน': 'Teacher',
+  'ห้องเรียน': 'Room',
+  'เวลา': 'Time',
+  'จำนวนคาบ': 'Periods',
+  'ไม่ใช้ห้อง': 'No room required',
+  'ปิดรายละเอียด': 'Close details',
+  'ตรวจสอบและแก้ไขข้อมูล': 'Review and fix data',
+  'ตรวจดูข้อผิดพลาดจากไฟล์ต้นทาง แก้ไขในตาราง แล้วบันทึกชุดข้อมูลก่อนเริ่มจัดตารางสอน': 'Review source-file errors, edit the table, and save the dataset before generating a timetable.',
+  'ดำเนินการไม่สำเร็จ': 'Action failed',
+  'ยังไม่มีชุดข้อมูลให้ตรวจสอบ': 'No dataset to review',
+  'เริ่มจากนำเข้าไฟล์ข้อมูล หรือเปิดชุดข้อมูลที่เคยบันทึกไว้': 'Upload data or open a previously saved dataset.',
+  'ไปหน้านำเข้าข้อมูล': 'Go to data upload',
+  'ไฟล์ที่ผ่านการตรวจ': 'Validated files',
+  'รายการลงทะเบียน': 'Registrations',
+  'จำนวนแถวในไฟล์ลงทะเบียน': 'Number of rows in the registration file',
+  'ข้อผิดพลาดที่ต้องแก้': 'Errors to fix',
+  'รายการที่ขัดขวางการยืนยันข้อมูล': 'Issues preventing dataset confirmation',
+  'คำเตือนที่ควรตรวจ': 'Warnings to review',
+  'ควรตรวจสอบก่อนนำไปจัดตาราง': 'Review before generating a timetable.',
+  'ขอคำแนะนำจากเซิร์ฟเวอร์เพื่อดูว่ามีข้อมูลใดที่ระบบเสนอให้แก้ไขได้': 'Ask the server which values it can suggest correcting.',
+  'ตรวจคำแนะนำการแก้ไข': 'Check suggested fixes',
+  'คำแนะนำจากระบบ': 'System suggestions',
+  'ตรวจดูค่าก่อนและเลือกเฉพาะรายการที่ต้องการยืนยัน ระบบจะไม่แก้ข้อมูลให้เองจนกว่าคุณจะเลือก': 'Review each suggested value and select only the changes you want to confirm. Nothing is changed until you approve it.',
+  'ต้องยืนยันเอง': 'Requires your confirmation',
+  'ค่าเดิม:': 'Original value:',
+  'ค่าที่เสนอ:': 'Suggested value:',
+  'ยืนยันรายการที่เลือก': 'Confirm selected items',
+  'เลือกไฟล์ที่ต้องการตรวจสอบ': 'Choose a file to review',
+  'เลือกประเภทไฟล์เพื่อเปิดตารางและแก้ไขข้อมูลด้านล่าง': 'Choose a file type to view and edit its data below.',
+  'ไม่พบปัญหา': 'No issues found',
+  'รอนำเข้า': 'Awaiting upload',
+  'ยังไม่มีไฟล์': 'No file yet',
+  'ยังไม่มีไฟล์ประเภทนี้': 'No file of this type yet',
+  'ย้อนกลับการแก้ไข': 'Undo changes',
+  'ค้นหาข้อมูลในตาราง': 'Search table data',
+  'แสดงเฉพาะแถวที่มีข้อผิดพลาด': 'Show rows with errors only',
+  'ต้องแก้': 'Must fix',
+  'ควรตรวจ': 'Review',
+  'คลิกช่องข้อมูลเพื่อแก้ไข แล้วกด Tab เพื่อไปช่องถัดไป': 'Edit a cell, then press Tab to move to the next cell.',
+  'ไม่พบข้อมูลที่ตรงกับการค้นหา': 'No matching data found.',
+  'ลองเปลี่ยนคำค้นหา หรือปิดตัวกรองแถวที่มีข้อผิดพลาด': 'Try another search term or turn off the errors-only filter.',
+  'ล้างตัวกรอง': 'Clear filters',
+  'ก่อนหน้า': 'Previous',
+  'ถัดไป': 'Next',
+  'รายการที่ต้องตรวจสอบ': 'Items to review',
+  'กดรายการเพื่อเปิดไฟล์และเลื่อนไปยังช่องที่เกี่ยวข้องโดยตรง': 'Select an issue to open its file and jump to the relevant cell.',
+  'ค้นหารายการปัญหา': 'Search issues',
+  'ลองเลือกตัวกรองประเภทอื่น': 'Try another filter.',
+  'ไม่พบปัญหาในข้อมูลชุดนี้': 'No issues were found in this dataset.',
+  'ข้อมูลที่นำเข้าผ่านการตรวจสอบตามกฎที่ระบบกำหนดแล้ว': 'The imported data passed the configured validation rules.',
+  'ต้องแก้ไข': 'Must fix',
+  'คำเตือน': 'Warning',
+  'สมัครสมาชิก': 'Create account',
+  'สร้างบัญชีเพื่อเริ่มจัดตารางสอน': 'Create an account to start scheduling.',
+  'ชื่อ-นามสกุล': 'Full name',
+  'ชื่อ': 'Name',
+  'อีเมล': 'Email',
+  'รหัสผ่าน': 'Password',
+  'รหัสผ่านใหม่': 'New password',
+  'ยืนยันรหัสผ่าน': 'Confirm password',
+  'ยืนยันรหัสผ่านใหม่': 'Confirm new password',
+  'อย่างน้อย 8 ตัวอักษร': 'At least 8 characters',
+  'เข้าสู่ระบบ': 'Sign in',
+  'ลืมรหัสผ่าน': 'Forgot password',
+  'ลืมรหัสผ่าน?': 'Forgot password?',
+  'กรอกอีเมลที่ใช้สมัคร เราจะส่งลิงก์ตั้งรหัสผ่านใหม่ให้': 'Enter your account email and we will send you a password reset link.',
+  'ตรวจสอบอีเมลของคุณ': 'Check your email',
+  'ส่งอีกครั้ง': 'Send again',
+  'กลับไปเข้าสู่ระบบ': 'Back to sign in',
+  'ตั้งรหัสผ่านใหม่แล้ว': 'Password updated',
+  'ใช้รหัสผ่านใหม่เข้าสู่ระบบได้ทันที': 'You can now sign in with your new password.',
+  'ไม่พบลิงก์ตั้งรหัสผ่าน': 'Password reset link not found',
+  'เปิดลิงก์จากอีเมลอีกครั้ง หรือขอลิงก์ใหม่': 'Open the link from your email again or request a new one.',
+  'ขอลิงก์ใหม่': 'Request a new link',
+  'ตั้งรหัสผ่านใหม่สำหรับบัญชีของคุณ': 'Set a new password for your account.',
+  'รหัสผ่านไม่ตรงกัน': 'Passwords do not match.',
+  'มีบัญชีอยู่แล้ว?': 'Already have an account?',
+  'มีบัญชีแล้ว?': 'Already have an account?',
+  'ยังไม่มีบัญชี?': 'New here?',
+  'วางแผนตารางสอน': 'Plan your timetable',
+  'ให้เป็นเรื่องง่าย': 'the easy way',
+  'ระบบช่วยจัดตารางเรียนและตารางสอน ให้การบริหารจัดการภายในสถานศึกษาเป็นเรื่องง่ายขึ้น': 'A smarter way to manage class and teaching schedules across your institution.',
+  'ตารางเรียนตัวอย่าง': 'Sample timetable',
+  'เข้าสู่พื้นที่ทำงานจัดตารางสอน': 'Sign in to your scheduling workspace',
+  'กำลังเชื่อมต่อเซิร์ฟเวอร์ ครั้งแรกอาจใช้เวลาประมาณ 30 วินาที': 'Connecting to the server. The first connection may take about 30 seconds.',
+  'ส่งลิงก์ตั้งรหัสผ่านใหม่': 'Send password reset link',
+  'บันทึกรหัสผ่านใหม่': 'Save new password',
+  'พิมพ์ / บันทึกเป็น PDF': 'Print / Save as PDF',
+  'เลือกตารางที่ต้องการ ดูตัวอย่าง แล้วกดพิมพ์ จากนั้นเลือก “บันทึกเป็น PDF” ในหน้าต่างพิมพ์ของเบราว์เซอร์': 'Select the timetables you need, preview them, then choose Print and select “Save as PDF” in your browser.',
+  'ยังไม่มีผลลัพธ์ให้พิมพ์': 'No results to print',
+  'ต้องมีตารางสอนและข้อมูล timeslot ที่นำเข้าไว้ก่อน': 'A timetable and imported timeslot data are required.',
+  'รูปแบบหน้ากระดาษ': 'Page layout',
+  'A4 แนวนอน 1 ตาราง/หน้า': 'A4 landscape · 1 timetable per page',
+  'A4 แนวตั้ง 2 ตาราง/หน้า': 'A4 portrait · 2 timetables per page',
+  'แนวตั้งตัวอักษรเล็กลง ถ้าวิชาเยอะจนตารางล้นครึ่งหน้า ให้ใช้แนวนอน': 'Portrait layout uses smaller text. Use landscape if the timetable is too dense.',
+  'เลือกทั้งหมด': 'Select all',
+  'ล้าง': 'Clear',
+  'ไม่มีข้อมูลในมุมมองนี้': 'No data in this view',
+  'ตัวอย่าง': 'Preview',
+  'เลือกกลุ่ม ครู หรือห้องอย่างน้อย 1 รายการ': 'Select at least one group, teacher, or room.',
+  'รหัสวิชา': 'Subject code',
+  'ชื่อวิชา': 'Subject name',
+  'ทฤษฎี': 'Theory',
+  'ปฏิบัติ': 'Practice',
+  'หน่วยกิต': 'Credits',
+  'รวมคาบ': 'Total periods',
+  'วัน / คาบ': 'Day / Period',
+  'พัก': 'Break',
+  'ปิด': 'Close',
+  '— เลือกรายการ —': '— Select an item —',
+  'เปิด': 'Open',
+  'ลบ': 'Delete',
+  'บันทึก': 'Save',
+  'กำลังบันทึก…': 'Saving…',
+  'ยกเลิก': 'Cancel',
+  'เกิดข้อผิดพลาดระหว่างจัดตาราง ลองตรวจสอบข้อมูลและเริ่มใหม่อีกครั้ง': 'Scheduling failed. Check your data and try again.',
+  'รหัสกลุ่ม:': 'Group ID:',
+  'เวลาที่ใช้': 'Elapsed time',
+  'พร้อมเริ่มจัดตาราง': 'Ready to generate',
+  'กำลังส่งคำขอ': 'Submitting request',
+  'กำลังรอคิว': 'Queued',
+  'กำลังจัดตารางสอน': 'Generating timetable',
+  'จัดตารางสำเร็จ': 'Generation successful',
+  'จัดตารางไม่สำเร็จ': 'Generation failed',
+  'ยกเลิกงานแล้ว': 'Job cancelled',
+  'ตรวจสอบกฎที่เลือก แล้วกดเริ่มจัดตารางเมื่อพร้อม': 'Review the selected rules, then start when ready.',
+  'กำลังเตรียมและส่งข้อมูลไปยังระบบ': 'Preparing and sending data to the system.',
+  'ระบบได้รับคำขอแล้ว กำลังรอคิวประมวลผล': 'Your request was received and is waiting in the queue.',
+  'ตัวแก้ปัญหากำลังค้นหาตารางสอนที่ตรงตามเงื่อนไข': 'The solver is searching for a timetable that meets your constraints.',
+  'ระบบสร้างตารางสอนเรียบร้อยแล้ว กำลังเปิดผลลัพธ์': 'The timetable was generated. Opening the result.',
+  'ระบบไม่สามารถสร้างตารางสอนจากเงื่อนไขชุดนี้ได้': 'The system could not generate a timetable with these constraints.',
+  'งานนี้ถูกยกเลิก คุณสามารถปรับกฎแล้วเริ่มใหม่ได้': 'This job was cancelled. Adjust the rules and try again.',
+  'พร้อมใช้งาน': 'Ready',
+  'กำลังตรวจสอบ': 'Checking',
+  'เชื่อมต่อไม่ได้': 'Disconnected',
+  'ต้องตรวจสอบ': 'Needs attention',
+  'เซิร์ฟเวอร์ตอบสนองตามปกติ': 'Server is responding normally.',
+  'เซิร์ฟเวอร์ตอบกลับ แต่สถานะยังไม่ปกติ': 'The server responded, but its status is not healthy.',
+  'ไม่สามารถติดต่อเซิร์ฟเวอร์ได้ในขณะนี้': 'The server is currently unreachable.',
+  'ภาษา': 'Language',
+  'ธีม': 'Theme',
+  'โหมดมืด': 'Dark mode',
+  'โหมดสว่าง': 'Light mode',
+  'ภาษาไทย': 'Thai',
+  'อังกฤษ': 'English',
+  'วัน / คาบ': 'Day / Period',
+  'เลือกครูที่ปรึกษาให้ครบทุกกลุ่ม': 'Assign an advisor to every group.',
+  'ไม่ใช้ห้อง': 'No room required'
+}
+
+const phrases = Object.keys(en).sort((a, b) => b.length - a.length)
+
+function translateText(value) {
+  if (locale.value !== 'en' || !value) return value
+  const trimmed = value.trim()
+  if (Object.prototype.hasOwnProperty.call(en, trimmed)) {
+    return value.replace(trimmed, en[trimmed])
+  }
+
+  let output = value
+  for (const source of phrases) {
+    if (source.length < 4 || source.trim().length < 4) continue
+    if (output.includes(source)) output = output.split(source).join(en[source])
+  }
+  output = output.replace(/(\d[\d,]*)\s+แถว/g, '$1 rows')
+  output = output.replace(/(\d[\d,]*)\s+กลุ่ม/g, '$1 groups')
+  output = output.replace(/(\d[\d,]*)\s+รายการ/g, '$1 items')
+  output = output.replace(/(\d[\d,]*)\s+คาบ/g, '$1 periods')
+  output = output.replace(/แถว\s+(\d+)/g, 'row $1')
+  output = output.replace(/จาก\s+(\d+)/g, 'of $1')
+  return output
+}
+
+function applyTheme() {
+  if (typeof document === 'undefined') return
+  document.documentElement.classList.toggle('dark', theme.value === 'dark')
+  document.documentElement.dataset.theme = theme.value
+}
+
+function applyLocale() {
+  if (typeof document === 'undefined') return
+  document.documentElement.lang = locale.value === 'en' ? 'en' : 'th'
+}
+
+watch(theme, (value) => {
+  try { localStorage.setItem(STORAGE_THEME, value) } catch {}
+  applyTheme()
+}, { flush: 'sync' })
+
+watch(locale, (value) => {
+  try { localStorage.setItem(STORAGE_LOCALE, value) } catch {}
+  applyLocale()
+}, { flush: 'sync' })
+
+export function initPreferences() {
+  applyTheme()
+  applyLocale()
+}
+
+export function usePreferences() {
+  return {
+    theme: computed(() => theme.value),
+    locale: computed(() => locale.value),
+    toggleTheme: () => { theme.value = theme.value === 'dark' ? 'light' : 'dark' },
+    setLocale: (value) => { locale.value = value === 'en' ? 'en' : 'th' }
+  }
+}
+
+const textRecords = new WeakMap()
+const attributeRecords = new WeakMap()
+const translatedAttributes = ['title', 'aria-label', 'aria-description', 'placeholder', 'alt']
+
+function translateNode(node) {
+  const current = node.nodeValue
+  let record = textRecords.get(node)
+  if (!record || current !== record.rendered) {
+    record = { source: current, rendered: current }
+  }
+  const next = locale.value === 'en' ? translateText(record.source) : record.source
+  if (current !== next) node.nodeValue = next
+  record.rendered = next
+  textRecords.set(node, record)
+}
+
+function translateAttributes(element) {
+  let records = attributeRecords.get(element)
+  if (!records) {
+    records = new Map()
+    attributeRecords.set(element, records)
+  }
+  for (const name of translatedAttributes) {
+    if (!element.hasAttribute(name)) continue
+    const current = element.getAttribute(name)
+    let record = records.get(name)
+    if (!record || current !== record.rendered) record = { source: current, rendered: current }
+    const next = locale.value === 'en' ? translateText(record.source) : record.source
+    if (current !== next) element.setAttribute(name, next)
+    record.rendered = next
+    records.set(name, record)
+  }
+}
+
+function skipTranslation(node) {
+  const element = node.nodeType === 1 ? node : node.parentElement
+  return !element || Boolean(element.closest('script, style, textarea, [data-no-translate]'))
+}
+
+function localizeSubtree(root) {
+  if (!root || skipTranslation(root)) return
+  if (root.nodeType === 3) {
+    translateNode(root)
+    return
+  }
+  if (root.nodeType !== 1 && root.nodeType !== 9) return
+  if (root.nodeType === 1) translateAttributes(root)
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  let node
+  while ((node = walker.nextNode())) {
+    if (!skipTranslation(node)) translateNode(node)
+  }
+  if (root.querySelectorAll) {
+    root.querySelectorAll('*').forEach((element) => {
+      if (!skipTranslation(element)) translateAttributes(element)
+    })
+  }
+}
+
+export const vLocalize = {
+  mounted(element) {
+    localizeSubtree(element)
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === 'characterData') {
+          if (!skipTranslation(record.target)) translateNode(record.target)
+        } else if (record.type === 'attributes') {
+          if (!skipTranslation(record.target)) translateAttributes(record.target)
+        } else {
+          record.addedNodes.forEach((node) => localizeSubtree(node))
+        }
+      }
+    })
+    observer.observe(element, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: translatedAttributes })
+    const stop = watch(locale, () => localizeSubtree(element), { flush: 'post' })
+    element.__localizeObserver = observer
+    element.__localizeStop = stop
+  },
+  updated(element) {
+    localizeSubtree(element)
+  },
+  unmounted(element) {
+    element.__localizeObserver?.disconnect()
+    element.__localizeStop?.()
+  }
+}

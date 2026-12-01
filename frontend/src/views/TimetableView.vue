@@ -302,7 +302,7 @@ async function downloadImage() {
         </div>
 
         <div class="overflow-x-auto p-3 sm:p-5">
-          <div ref="wrap" class="min-w-[56rem] bg-white p-2 sm:p-3" :class="mode === 'formal' ? 'font-formal text-black' : ''">
+          <div ref="wrap" data-theme-ignore class="schedule-print-area min-w-[56rem] bg-white p-2 sm:p-3" :class="mode === 'formal' ? 'font-formal text-black' : ''">
             <div class="grid gap-1" :style="{ gridTemplateColumns: `5.5rem repeat(${periods.length}, minmax(0, 1fr))` }">
               <div class="flex min-h-10 items-center px-2 text-sm font-bold"
                 :class="mode === 'formal' ? 'border border-black' : 'rounded-lg bg-slate-100 text-slate-700'"

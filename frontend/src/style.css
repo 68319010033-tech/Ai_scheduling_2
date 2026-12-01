@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Noto Sans Thai", system-ui, sans-serif;
   --font-formal: "Sarabun", "Noto Sans Thai", system-ui, sans-serif;
@@ -30,7 +32,8 @@
   }
   @media (prefers-reduced-motion: reduce) {
     * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
-  }}
+  }
+}
 
 @layer components {
   .workflow-page { @apply mx-auto w-full max-w-6xl space-y-5 sm:space-y-6; }
@@ -47,3 +50,110 @@
       font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45;
   }
 }
+
+/* Theme preferences */
+html.dark {
+  color-scheme: dark;
+  background: #0b1220;
+}
+html.dark body {
+  background: #0b1220;
+  color: #e2e8f0;
+}
+.dark .app-root {
+  min-height: 100vh;
+  background: #0b1220;
+  color: #e2e8f0;
+}
+.dark .app-root .bg-white:not([data-theme-ignore]):not([data-theme-ignore] *) {
+  background-color: #111c2e;
+}
+.dark .app-root .bg-slate-50:not([data-theme-ignore]):not([data-theme-ignore] *) {
+  background-color: #172337;
+}
+.dark .app-root .bg-slate-100:not([data-theme-ignore]):not([data-theme-ignore] *) {
+  background-color: #243247;
+}
+.dark .app-root .bg-primary-50:not([data-theme-ignore]):not([data-theme-ignore] *) {
+  background-color: #12372f;
+}
+.dark .app-root .bg-emerald-50:not([data-theme-ignore]):not([data-theme-ignore] *) {
+  background-color: #12372f;
+}
+.dark .app-root .bg-green-50:not([data-theme-ignore]):not([data-theme-ignore] *) {
+  background-color: #12372f;
+}
+.dark .app-root .bg-blue-50:not([data-theme-ignore]):not([data-theme-ignore] *) {
+  background-color: #172f4b;
+}
+.dark .app-root .bg-amber-50:not([data-theme-ignore]):not([data-theme-ignore] *) {
+  background-color: #392d18;
+}
+.dark .app-root .bg-red-50:not([data-theme-ignore]):not([data-theme-ignore] *) {
+  background-color: #3a2029;
+}
+.dark .app-root .bg-violet-50:not([data-theme-ignore]):not([data-theme-ignore] *) {
+  background-color: #2b2442;
+}
+.dark .app-root .text-slate-900 { color: #f1f5f9; }
+.dark .app-root .text-slate-800 { color: #e2e8f0; }
+.dark .app-root .text-slate-700 { color: #cbd5e1; }
+.dark .app-root .text-slate-600 { color: #cbd5e1; }
+.dark .app-root .text-slate-500 { color: #94a3b8; }
+.dark .app-root .text-slate-400 { color: #94a3b8; }
+.dark .app-root .text-primary-900,
+.dark .app-root .text-emerald-900 { color: #a7f3d0; }
+.dark .app-root .text-primary-800,
+.dark .app-root .text-emerald-800,
+.dark .app-root .text-primary-700,
+.dark .app-root .text-emerald-700 { color: #6ee7b7; }
+.dark .app-root .text-red-900,
+.dark .app-root .text-red-800 { color: #fda4af; }
+.dark .app-root .text-red-700 { color: #fca5a5; }
+.dark .app-root .text-amber-900,
+.dark .app-root .text-amber-800,
+.dark .app-root .text-amber-700 { color: #fcd34d; }
+.dark .app-root .text-blue-900,
+.dark .app-root .text-blue-800,
+.dark .app-root .text-blue-700 { color: #93c5fd; }
+.dark .app-root .border-slate-100,
+.dark .app-root .border-slate-200,
+.dark .app-root .border-slate-300 { border-color: #334155; }
+.dark .app-root .border-primary-300 { border-color: #287b61; }
+.dark .app-root .border-red-200,
+.dark .app-root .border-red-300 { border-color: #7f3445; }
+.dark .app-root .border-amber-200,
+.dark .app-root .border-amber-300 { border-color: #80612a; }
+.dark .app-root .border-emerald-200 { border-color: #28634c; }
+.dark .app-root input:not([type="checkbox"]):not([type="radio"]),
+.dark .app-root select,
+.dark .app-root textarea {
+  color: #e2e8f0;
+  background-color: #0f172a;
+  border-color: #475569;
+}
+.dark .app-root input::placeholder,
+.dark .app-root textarea::placeholder { color: #94a3b8; }
+.dark .app-root .workflow-heading h1 { color: #a7f3d0; }
+.dark .app-root .workflow-heading p { color: #94a3b8; }
+.dark .app-root .auth-shell,
+.dark .app-root main[class*="bg-[#f4f8f6]"],
+.dark .app-root main[class*="bg-[#f5f8f7]"] { background: #0b1220; }
+.dark .app-root .auth-form-side { color: #e2e8f0; }
+.dark .app-root .auth-form-side h1,
+.dark .app-root .auth-form-side label { color: #e2e8f0; }
+.dark .app-root .preferences-menu {
+  color: #e2e8f0;
+  background: rgb(17 28 46 / 96%);
+  border-color: #334155;
+}
+.dark .app-root .preferences-menu select { background: transparent; color: #e2e8f0; }
+.dark .app-root .preferences-menu button { color: #cbd5e1; }
+.dark .app-root .preferences-menu button:hover { background: #243247; color: #fff; }
+.dark .app-root .schedule-print-area,
+.dark .dark .schedule-print-area { color-scheme: light; background: #fff !important; color: #111827 !important; }
+.dark .app-root .schedule-print-area .bg-white { background: #fff !important; }
+.dark .app-root .schedule-print-area .text-slate-900,
+.dark .app-root .schedule-print-area .text-slate-800 { color: #111827 !important; }
+.dark .app-root .hover\:bg-slate-50:hover { background-color: #243247; }
+.dark .app-root .hover\:bg-primary-50:hover { background-color: #12372f; }
