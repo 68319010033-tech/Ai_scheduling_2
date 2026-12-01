@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ArrowRight, Check, Circle, RefreshCw } from '@lucide/vue'
+import { ArrowRight, CalendarDays, Check, Circle, RefreshCw } from '@lucide/vue'
 import { FILE_TYPES } from '../lib/fileTypes'
 import { useDatasetStore } from '../stores/dataset'
 import { useJobStore } from '../stores/job'
@@ -57,25 +57,25 @@ onMounted(checkHealth)
 </script>
 
 <template>
-  <div class="mx-auto max-w-4xl space-y-5">
+  <div class="mx-auto max-w-7xl space-y-5 sm:space-y-6">
     <header>
-      <h1 class="text-2xl font-bold leading-snug text-[#064e3b]">ระบบจัดตารางสอนอัตโนมัติ</h1>
-      <p class="text-slate-600">ทำตามขั้นตอนจากนำเข้าข้อมูลจนถึงส่งออกตารางสอน</p>
+      <h1 class="text-2xl font-bold tracking-tight sm:text-3xl text-[#064e3b]">ระบบจัดตารางสอนอัตโนมัติ</h1>
+      <p class="mt-2 text-slate-600">ทำตามขั้นตอนจากนำเข้าข้อมูลจนถึงส่งออกตารางสอน</p>
     </header>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <h2 class="font-semibold text-[#064e3b]">ทำต่อ</h2>
-      <p class="mt-1 text-slate-600" aria-live="polite">{{ next.text }}</p>
+    <section class="relative overflow-hidden rounded-2xl bg-linear-to-br from-[#123e30] via-[#116047] to-[#0b6758] p-6 text-white sm:p-8">
+      <CalendarDays class="pointer-events-none absolute right-12 top-1/2 hidden size-28 -translate-y-1/2 text-white/25 lg:block" :stroke-width="1" aria-hidden="true" />
+      <h2 class="text-xl font-bold text-white sm:text-2xl" aria-live="polite">{{ next.text }}</h2>
       <RouterLink
         :to="next.to"
-        class="mt-4 inline-flex items-center gap-2 rounded-lg bg-primary-700 px-4 py-2.5 font-semibold text-white hover:bg-primary-600"
+        class="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2.5 font-semibold text-primary-900 hover:bg-primary-50 focus-visible:outline-white"
       >
         {{ next.label }}
         <ArrowRight class="size-4" aria-hidden="true" />
       </RouterLink>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
       <div class="flex items-center justify-between gap-3">
         <h2 class="font-semibold text-[#064e3b]">ความพร้อมของข้อมูล</h2>
         <span class="font-semibold">{{ readyCount }}/{{ total }} ไฟล์</span>
@@ -94,7 +94,7 @@ onMounted(checkHealth)
       <p v-else class="mt-3 text-sm text-[#064e3b]">มีไฟล์ครบทุกประเภทแล้ว</p>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
       <h2 class="font-semibold text-[#064e3b]">ขั้นตอนการทำงาน</h2>
       <ol class="mt-3 divide-y divide-slate-100">
         <li v-for="(s, i) in steps" :key="s.to" class="flex items-center gap-3 py-3">

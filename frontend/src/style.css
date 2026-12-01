@@ -9,18 +9,25 @@
   --color-primary-900: #064e3b;
 }
 
-body {
-  background: #f4f8f6;
-  line-height: 1.7;
-}
-h1, h2, h3 {
-  line-height: 1.35;
-  color: var(--color-primary-900);
-}
-:focus-visible {
-  outline: 2px solid #047857;
-  outline-offset: 4px;
-}
-@media (prefers-reduced-motion: reduce) {
-  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
-}
+@layer base {
+  body {
+    background: #f5f8f7;
+    color: #1e293b;
+    accent-color: var(--color-primary-700);
+    line-height: 1.7;
+  }
+  h1, h2, h3 {
+    line-height: 1.35;
+    color: var(--color-primary-900);
+  }
+  ::selection {
+    background: #a7f3d0;
+    color: #064e3b;
+  }
+  :focus-visible {
+    outline: 2px solid #047857;
+    outline-offset: 4px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  }}

@@ -2,7 +2,7 @@
 import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { House, Upload, ClipboardCheck, Cpu, CalendarDays, Download, Menu, X, LogOut } from '@lucide/vue'
+import { House, Upload, ClipboardCheck, Cpu, CalendarDays, GraduationCap, Download, Menu, X, LogOut } from '@lucide/vue'
 
 const items = [
   { to: '/', label: 'หน้าหลัก', icon: House },
@@ -16,6 +16,8 @@ const items = [
 const route = useRoute()
 const open = ref(false)
 const trigger = ref(null)
+const drawer = ref(null)
+const closeButton = ref(null)
 
 const auth = useAuthStore()
 const leaving = ref(false)
@@ -36,11 +38,30 @@ function closeDrawer() {
   nextTick(() => trigger.value?.focus())
 }
 function onKey(e) {
-  if (e.key === 'Escape' && open.value) closeDrawer()
+  if (!open.value) return
+  if (e.key === 'Escape') closeDrawer()
+  if (e.key !== 'Tab') return
+  const controls = drawer.value?.querySelectorAll('a[href], button:not(:disabled)')
+  if (!controls?.length) return
+  const first = controls[0]
+  const last = controls[controls.length - 1]
+  const wraps = e.shiftKey ? document.activeElement === first : document.activeElement === last
+  if (wraps) {
+    e.preventDefault()
+    if (e.shiftKey) last.focus()
+    else first.focus()
+  }
 }
 onMounted(() => window.addEventListener('keydown', onKey))
 onUnmounted(() => window.removeEventListener('keydown', onKey))
-watch(() => route.path, () => { open.value = false })
+watch(() => route.path, () => {
+  if (open.value) closeDrawer()
+})
+watch(open, async (visible) => {
+  if (!visible) return
+  await nextTick()
+  closeButton.value?.focus()
+})
 </script>
 
 <template>
@@ -50,9 +71,9 @@ watch(() => route.path, () => { open.value = false })
            transition-[width] duration-300 hover:w-64 focus-within:w-64 md:flex"
   >
     <div class="flex h-16 items-center gap-3 px-5 font-bold text-primary-900">
-      <CalendarDays class="size-8 shrink-0 text-primary-700" />
+      <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-700 text-white"><GraduationCap class="size-6" aria-hidden="true" /></span>
       <span class="whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">
-        จัดตารางสอน
+        AI Scheduling
       </span>
     </div>
     <nav class="flex-1 space-y-1 px-3" aria-label="ขั้นตอนการทำงาน">
@@ -62,7 +83,7 @@ watch(() => route.path, () => { open.value = false })
           :aria-current="(item.to === '/' ? isExactActive : isActive) ? 'page' : undefined"
           class="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium"
           :class="(item.to === '/' ? isExactActive : isActive)
-            ? 'bg-primary-700 text-white'
+            ? 'bg-primary-50 text-primary-900'
             : 'text-slate-700 hover:bg-primary-50'">
           <component :is="item.icon" class="size-5 shrink-0" />
           <span class="whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">
@@ -87,25 +108,27 @@ watch(() => route.path, () => { open.value = false })
   <!-- Mobile top bar -->
   <header class="fixed inset-x-0 top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200 bg-white px-4 md:hidden">
     <button ref="trigger" class="rounded-lg p-2 hover:bg-primary-50" aria-label="เปิดเมนู"
-      :aria-expanded="open" @click="open = true">
+      :aria-expanded="open" aria-controls="mobile-navigation" @click="open = true">
       <Menu class="size-6" />
     </button>
-    <span class="font-bold text-primary-900">จัดตารางสอน</span>
+    <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-primary-700 text-white"><GraduationCap class="size-6" aria-hidden="true" /></span>
+    <span class="font-bold text-primary-900">AI Scheduling</span>
   </header>
 
   <!-- Mobile drawer -->
   <div v-if="open" class="fixed inset-0 z-40 md:hidden">
     <div class="absolute inset-0 bg-black/40" @click="closeDrawer"></div>
-    <div class="absolute inset-y-0 left-0 w-[85vw] max-w-xs bg-white p-4 shadow-xl" role="dialog" aria-modal="true" aria-label="เมนู">
-      <button class="mb-4 rounded-lg p-2 hover:bg-primary-50" aria-label="ปิดเมนู" @click="closeDrawer">
+    <div id="mobile-navigation" ref="drawer" class="absolute inset-y-0 left-0 w-[85vw] max-w-xs overflow-y-auto bg-white p-4 shadow-xl" role="dialog" aria-modal="true" aria-label="เมนู">
+      <button ref="closeButton" class="mb-4 rounded-lg p-2 hover:bg-primary-50" aria-label="ปิดเมนู" @click="closeDrawer">
         <X class="size-6" />
       </button>
       <nav class="space-y-1">
         <RouterLink v-for="item in items" :key="item.to" :to="item.to" custom
           v-slot="{ href, navigate, isActive, isExactActive }">
           <a :href="href" @click="navigate"
+            :aria-current="(item.to === '/' ? isExactActive : isActive) ? 'page' : undefined"
             class="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium"
-            :class="(item.to === '/' ? isExactActive : isActive) ? 'bg-primary-700 text-white' : 'text-slate-700 hover:bg-primary-50'">
+            :class="(item.to === '/' ? isExactActive : isActive) ? 'bg-primary-50 text-primary-900' : 'text-slate-700 hover:bg-primary-50'">
             <component :is="item.icon" class="size-5" />{{ item.label }}
           </a>
         </RouterLink>
