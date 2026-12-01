@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx'
 function toTable(matrix) {
   const rows = matrix.filter((r) => r.some((c) => String(c ?? '').trim() !== ''))
   if (rows.length === 0) throw new Error('ไฟล์ว่างเปล่า')
-  const headers = rows[0].map((h) => String(h ?? '').trim())
+  const headers = rows[0].map((h) => String(h ?? '').trim().toLowerCase())
   if (headers.every((h) => !h)) throw new Error('ไม่พบแถวหัวตาราง')
   const data = rows.slice(1).map((r) =>
     Object.fromEntries(headers.map((h, i) => [h, String(r[i] ?? '').trim()])),
