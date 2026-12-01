@@ -116,16 +116,21 @@ function blockStyle(b) {
   return { ...pos, background: c?.fill ?? '#f1f5f9', color: c?.text ?? '#0f172a', borderColor: c?.border ?? '#cbd5e1' }
 }
 
+function subjectName(subjectId) {
+  return sch.masters?.subjects?.[subjectId]?.trim()
+    || (subjectId === 'HOMEROOM' ? 'กิจกรรมโฮมรูม' : '')
+}
+
 function lines(b) {
   const m = sch.masters
   const teacher = m.teachers[b.teacherId] ?? b.teacherId
   const room = b.roomId ? `[${m.rooms[b.roomId]?.trim() || b.roomId}]` : ''
   if (kind.value === 'group') {
     const others = b.groupIds.filter((g) => g !== entityId.value)
-    return [b.subjectId, teacher, room, others.length ? `ร่วมกับ ${others.join(', ')}` : '']
+    return [teacher, room, others.length ? `ร่วมกับ ${others.join(', ')}` : '']
   }
-  if (kind.value === 'teacher') return [b.subjectId, b.groupIds.join(', '), room]
-  return [b.subjectId, b.groupIds.join(', '), teacher]
+  if (kind.value === 'teacher') return [b.groupIds.join(', '), room]
+  return [b.groupIds.join(', '), teacher]
 }
 
 async function open(b) {
@@ -323,8 +328,9 @@ async function downloadImage() {
         </dl>
       </details>
 
-      <p v-if="lateNotice" role="status" class="rounded-xl border border-slate-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-        {{ lateNotice }}
+      <p v-if="lateNotice" role="status" class="flex items-start gap-3 rounded-xl bg-red-800 px-4 py-3 text-sm font-medium leading-6 text-white">
+        <CircleAlert class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+        <span>{{ lateNotice }}</span>
       </p>
 
       <section v-if="sch.masters && entityId" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -366,13 +372,14 @@ async function downloadImage() {
               </template>
 
               <button v-for="(b, i) in blocks" :key="i" type="button"
-                class="z-10 flex min-h-20 flex-col justify-center gap-1 overflow-hidden px-1.5 py-1.5 text-center text-xs leading-tight transition hover:brightness-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-700"
+                class="z-10 flex min-h-20 min-w-0 flex-col items-center justify-center gap-1 px-1.5 py-1.5 text-center text-xs leading-tight transition hover:brightness-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-700"
                 :class="mode === 'formal' ? 'border border-black bg-white' : 'rounded-lg border-2 shadow-sm'"
-                :style="blockStyle(b)" :aria-label="`${b.subjectId}, ${DAY_TH[b.day]}, ${hhmm(b.start)} ถึง ${hhmm(b.end)}`"
+                :style="blockStyle(b)" :aria-label="`${[b.subjectId, subjectName(b.subjectId)].filter(Boolean).join(' ')}, ${DAY_TH[b.day]}, ${hhmm(b.start)} ถึง ${hhmm(b.end)}`"
                 @click="open(b)">
-                <template v-for="(line, li) in lines(b).filter(Boolean)" :key="li">
-                  <span :class="li === 0 ? 'font-bold' : 'opacity-80'" class="break-words">{{ line }}</span>
-                </template>
+                <span class="font-bold [overflow-wrap:anywhere]">{{ b.subjectId }}</span>
+                <span v-if="subjectName(b.subjectId)" class="font-medium [overflow-wrap:anywhere]">{{ subjectName(b.subjectId) }}</span>
+                <span v-for="(line, li) in lines(b).filter(Boolean)" :key="li"
+                  class="opacity-80 [overflow-wrap:anywhere]">{{ line }}</span>
               </button>
             </div>
           </div>
