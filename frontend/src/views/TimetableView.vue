@@ -129,7 +129,7 @@ function blockStyle(b) {
   const pos = { gridRow: b.day + 2, gridColumn: `${col(b.startPeriod)} / span ${b.span}` }
   if (mode.value === 'formal') return pos
   const c = colors.value[b.subjectId]
-  return { ...pos, background: c?.fill ?? '#f1f5f9', color: c?.text ?? '#0f172a', borderColor: c?.border ?? '#cbd5e1' }
+  return { ...pos, '--lesson-fill': c?.fill ?? '#f1f5f9', '--lesson-text': c?.text ?? '#0f172a', '--lesson-border': c?.border ?? '#cbd5e1' }
 }
 
 function subjectName(subjectId) {
@@ -170,9 +170,20 @@ async function downloadImage() {
   if (!wrap.value || exporting.value) return
   exporting.value = true
   imageError.value = ''
+  const capture = wrap.value.cloneNode(true)
+  capture.classList.add('schedule-image-capture')
+  capture.setAttribute('aria-hidden', 'true')
+  capture.inert = true
+  Object.assign(capture.style, {
+    position: 'fixed',
+    left: '-100000px',
+    top: '0',
+    width: `${wrap.value.offsetWidth}px`,
+  })
   try {
+    document.body.append(capture)
     const filename = `timetable-${kind.value}-${entityId.value}-${mode.value}.png`
-    const url = await toPng(wrap.value, { pixelRatio: 2, backgroundColor: '#ffffff' })
+    const url = await toPng(capture, { pixelRatio: 2, backgroundColor: '#ffffff', style: { position: 'static', left: 'auto', top: 'auto' } })
     const a = document.createElement('a')
     a.href = url
     a.download = filename
@@ -182,6 +193,7 @@ async function downloadImage() {
   } catch (e) {
     imageError.value = `สร้างรูปไม่สำเร็จ: ${e.message}`
   } finally {
+    capture.remove()
     exporting.value = false
   }
 }
@@ -361,35 +373,35 @@ async function downloadImage() {
         </div>
 
         <div class="overflow-x-auto p-3 sm:p-5">
-          <div ref="wrap" data-theme-ignore class="schedule-print-area min-w-[56rem] bg-white p-2 sm:p-3" :class="mode === 'formal' ? 'font-formal text-black' : ''">
+          <div ref="wrap" data-theme-ignore class="schedule-grid min-w-[56rem] bg-white p-2 sm:p-3" :class="mode === 'formal' ? 'font-formal text-black' : ''">
             <div class="grid gap-1" :style="{ gridTemplateColumns: `5.5rem repeat(${periods.length}, minmax(0, 1fr))` }">
-              <div class="flex min-h-10 items-center px-2 text-sm font-bold"
+              <div class="schedule-heading flex min-h-10 items-center px-2 text-sm font-bold"
                 :class="mode === 'formal' ? 'border border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
                 :style="{ gridRow: 1, gridColumn: 1 }">วัน</div>
-              <div v-for="p in periods" :key="p" class="flex min-h-10 flex-col items-center justify-center px-1 py-1 text-center text-xs font-bold"
+              <div v-for="p in periods" :key="p" class="schedule-heading flex min-h-10 flex-col items-center justify-center px-1 py-1 text-center text-xs font-bold"
                 :class="mode === 'formal' ? 'border border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
                 :style="{ gridRow: 1, gridColumn: col(p) }">
                 <template v-if="LUNCH.includes(p)">พักกลางวัน</template>
                 <template v-else>
                   <span>คาบ {{ p }}</span>
-                  <span class="mt-0.5 font-normal text-slate-500" :class="mode === 'formal' ? '!text-black' : ''">
+                  <span class="schedule-time mt-0.5 font-normal">
                     {{ [hhmm(times[p]?.start), hhmm(times[p]?.end)].filter(Boolean).join('–') }}
                   </span>
                 </template>
               </div>
 
               <template v-for="(d, di) in DAY_TH" :key="d">
-                <div class="flex min-h-20 items-center px-2 text-sm font-bold"
+                <div class="schedule-heading flex min-h-20 items-center px-2 text-sm font-bold"
                   :class="mode === 'formal' ? 'border border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
                   :style="{ gridRow: di + 2, gridColumn: 1 }">{{ d }}</div>
-                <div v-for="p in periods" :key="`${d}-${p}`" class="min-h-20"
+                <div v-for="p in periods" :key="`${d}-${p}`" class="schedule-empty min-h-20"
                   :class="[mode === 'formal' ? 'border border-black' : 'rounded-lg border border-slate-100', LUNCH.includes(p) ? 'bg-slate-100' : 'bg-white']"
                   :style="{ gridRow: di + 2, gridColumn: col(p) }"></div>
               </template>
 
               <button v-for="(b, i) in blocks" :key="i" type="button"
                 class="z-10 flex min-h-20 min-w-0 flex-col items-center justify-center gap-1 px-1.5 py-1.5 text-center text-xs leading-tight transition hover:brightness-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-700"
-                :class="mode === 'formal' ? 'border border-black bg-white' : 'rounded-lg border-2 shadow-sm'"
+                :class="mode === 'formal' ? 'schedule-formal-lesson border border-black bg-white' : 'schedule-lesson rounded-lg border-2 shadow-sm'"
                 :style="blockStyle(b)" :aria-label="`${[b.subjectId, subjectName(b.subjectId)].filter(Boolean).join(' ')}, ${DAY_TH[b.day]}, ${hhmm(b.start)} ถึง ${hhmm(b.end)}`"
                 @click="open(b)">
                 <span class="font-bold [overflow-wrap:anywhere]">{{ b.subjectId }}</span>

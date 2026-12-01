@@ -152,11 +152,34 @@ html.dark body {
 .dark .app-root .preferences-menu select { background: transparent; color: #e2e8f0; }
 .dark .app-root .preferences-menu button { color: #cbd5e1; }
 .dark .app-root .preferences-menu button:hover { background: #243247; color: #fff; }
-.dark .app-root .schedule-print-area,
-.dark .dark .schedule-print-area { color-scheme: light; background: #fff !important; color: #111827 !important; }
-.dark .app-root .schedule-print-area .bg-white { background: #fff !important; }
-.dark .app-root .schedule-print-area .text-slate-900,
-.dark .app-root .schedule-print-area .text-slate-800 { color: #111827 !important; }
+.schedule-grid { color: #111827; }
+.schedule-grid .schedule-heading,
+.schedule-grid .schedule-time { color: #111827; }
+.schedule-grid .schedule-lesson {
+  background-color: var(--lesson-fill);
+  color: var(--lesson-text);
+  border-color: var(--lesson-border);
+}
+.dark .schedule-grid:not(.schedule-image-capture) {
+  background-color: #0e1828;
+  color: #e2e8f0;
+}
+.dark .schedule-grid:not(.schedule-image-capture) .schedule-heading {
+  background-color: #8797aa;
+  color: #111827;
+}
+.dark .schedule-grid:not(.schedule-image-capture) :is(.schedule-empty, .schedule-formal-lesson) {
+  background-color: #182536;
+  border-color: #35465d;
+}
+.dark .schedule-grid:not(.schedule-image-capture) .schedule-empty.bg-slate-100 {
+  background-color: #26364b;
+}
+.dark .schedule-grid:not(.schedule-image-capture) .schedule-lesson {
+  background-color: color-mix(in srgb, var(--lesson-fill) 22%, #172235);
+  color: #f8fafc;
+  border-color: color-mix(in srgb, var(--lesson-border) 60%, #35465d);
+}
 .dark .app-root .workflow-secondary:not([data-theme-ignore]):not([data-theme-ignore] *) { color: #e2e8f0; }
 .dark .app-root .workflow-secondary:not([data-theme-ignore]):not([data-theme-ignore] *):hover,
 .dark .app-root .hover\:bg-slate-50:hover { background-color: #243247; }

@@ -344,7 +344,7 @@ onMounted(checkHealth)
       </div>
     </div>
 
-    <section class="relative overflow-hidden rounded-2xl border border-emerald-200 bg-linear-to-br from-emerald-50 via-white to-teal-50 p-5 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-6 sm:p-6">
+    <section class="relative overflow-hidden rounded-2xl border border-emerald-200 bg-linear-to-br from-emerald-50 via-white to-teal-50 dark:from-[#132720] dark:via-[#132226] dark:to-[#111c2e] p-5 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-6 sm:p-6">
       <div class="flex items-start gap-4">
         <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-emerald-700 text-white shadow-sm">
           <BookOpen class="size-6" aria-hidden="true" />
