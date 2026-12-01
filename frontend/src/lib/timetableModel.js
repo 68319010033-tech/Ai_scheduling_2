@@ -55,8 +55,10 @@ export function buildModels(rows, tables = {}, kind = 'group') {
     if (!slot) return warnings.push(`ไม่พบ timeslot ${r.timeslot_id}`)
     if (!byEntity.has(id)) byEntity.set(id, new Map())
     const roomId = clean(r.room_id)
+    const subjectId = clean(r.subject_id)
     byEntity.get(id).set(`${slot.day}|${slot.period}`, {
-      subject_id: clean(r.subject_id),
+      subject_id: subjectId,
+      subject_name: clean(subjects.get(subjectId)?.subject_name) || (subjectId === 'HOMEROOM' ? 'กิจกรรมโฮมรูม' : ''),
       teacher_id: clean(r.teacher_id),
       room_id: roomId,
       room_name: rooms.get(roomId) || roomId,
@@ -129,9 +131,10 @@ export function cellLines(c, teachers, kind = 'group') {
   const teacher = teachers.get(c.teacher_id) || c.teacher_id
   const room = c.room_id ? `[${c.room_name || c.room_id}]` : '[ไม่ใช้ห้อง]'
   const groups = `กลุ่ม ${c.groups.join(', ')}`
-  if (kind === 'teacher') return [c.subject_id, groups, room]
-  if (kind === 'room') return [c.subject_id, teacher, groups]
-  const lines = [c.subject_id, teacher, room]
+  const subject = c.subject_name ? [c.subject_id, c.subject_name] : [c.subject_id]
+  if (kind === 'teacher') return [...subject, groups, room]
+  if (kind === 'room') return [...subject, teacher, groups]
+  const lines = [...subject, teacher, room]
   if (c.groups.length > 1) lines.push(`เรียนร่วม ${c.groups.join(', ')}`)
   return lines
 }

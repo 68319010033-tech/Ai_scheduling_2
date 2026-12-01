@@ -2,6 +2,7 @@ import { DAY_LABELS, downloadBlob } from './exportCsv'
 import { buildModels, cellLines } from './timetableModel'
 
 const LUNCH_PERIOD = 5
+const PERIOD_COLUMN_WIDTH = 17
 
 const sheetName = (id, used) => {
   const base = id.replace(/[\\/*?:[\]]/g, '_').slice(0, 28) || 'sheet'
@@ -45,7 +46,7 @@ function addSheet(wb, m, teachers, name) {
   })
   const nCols = Math.max(9, m.periods.length + 1)
   ws.getColumn(1).width = 14
-  for (let c = 2; c <= nCols; c++) ws.getColumn(c).width = 17
+  for (let c = 2; c <= nCols; c++) ws.getColumn(c).width = PERIOD_COLUMN_WIDTH
 
   const put = (r, c1, c2, value, style = {}) => {
     if (c2 > c1) ws.mergeCells(r, c1, r, c2)
@@ -104,6 +105,12 @@ function addSheet(wb, m, teachers, name) {
     const c1 = col.get(b.start)
     const c2 = col.get(b.end)
     if (!row || !c1 || !c2) continue
-    put(row, c1, c2, cellLines(b.cell, teachers, 'group').join('\n'), { fill: fill('FFFFFFFF'), font: { ...FONT, size: 10 } })
+    const lines = cellLines(b.cell, teachers, 'group')
+    const charactersPerLine = (PERIOD_COLUMN_WIDTH - 3) * (c2 - c1 + 1)
+    const wrappedLines = lines.reduce((total, line) => total + Math.max(1, Math.ceil(line.length / charactersPerLine)), 0)
+    const dayRow = ws.getRow(row)
+    // Excel does not auto-fit rows containing merged cells.
+    dayRow.height = Math.min(409, Math.max(dayRow.height, wrappedLines * 14 + 8))
+    put(row, c1, c2, lines.join('\n'), { fill: fill('FFFFFFFF'), font: { ...FONT, size: 10 } })
   }
 }
