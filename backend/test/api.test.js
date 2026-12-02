@@ -570,6 +570,7 @@ test('Manual schedule editing: available-slots, split to 1-period block, move, s
     // 4. Move with dryRun: false persists
     const realMove = await client.request('POST', `/api/schedules/${scheduleId}/edit`, {
       action: 'move',
+      requireValid: true,
       blockId: cutOneBlock.block_id,
       timeslotIds: anotherSlot.timeslot_ids,
       roomId: anotherSlot.availableRooms[0],
@@ -609,6 +610,14 @@ test('Manual schedule editing: available-slots, split to 1-period block, move, s
     )
     assert.equal(mergedBlock.timeslot_ids.length, 2)
     assert.equal(mergedBlock.room_id, mergeTarget.room_id)
+
+    // A drop can validate and persist in one request. Invalid edits never overwrite the schedule.
+    const guarded = await client.request('POST', `/api/schedules/${scheduleId}/edit`, {
+      action: 'delete', blockId: cutOneBlock.block_id, requireValid: true,
+    })
+    assert.equal(guarded.status, 422)
+    const unchanged = await client.request('GET', `/api/schedules/${scheduleId}`)
+    assert.deepEqual(unchanged.data.events, mergeRes.data.events)
 
     // 6. Delete the 1-period cut block -> validator flags missing workload cleanly
     const delRes = await client.request('POST', `/api/schedules/${scheduleId}/edit`, {

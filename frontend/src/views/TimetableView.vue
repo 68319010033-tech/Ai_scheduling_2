@@ -21,7 +21,7 @@ import { toPng } from 'html-to-image'
 import { editSchedule, getAvailableSlots, isMock, listSchedules, saveSchedule } from '../lib/api'
 import SavedList from '../components/SavedList.vue'
 import SaveName from '../components/SaveName.vue'
-import { DAY_TH, LUNCH, dayIndex, buildBlocks, cellsFor, isMeetingTeacher, matchesTimetableRule, periodTimes, subjectColors, TIMETABLE_PERIODS } from '../lib/timetable'
+import { DAY_TH, LUNCH, mergeChoices, dayIndex, buildBlocks, cellsFor, isMeetingTeacher, matchesTimetableRule, periodTimes, subjectColors, TIMETABLE_PERIODS } from '../lib/timetable'
 import { RULES, useJobStore } from '../stores/job'
 import { useScheduleStore } from '../stores/schedule'
 
@@ -115,6 +115,28 @@ const moveMessage = ref('')
 const savingMove = ref(false)
 const activeEvent = computed(() => sch.events.find(item => item.block_id === movingBlock.value))
 const cutAt = ref(1)
+const mergeOptions = computed(() => mergeChoices(sch.events, activeEvent.value))
+const mergeIndex = ref(0)
+const hoverTarget = ref(null)
+const previewRuns = computed(() => {
+  const runs = []
+  for (const value of hoverTarget.value?.periods ?? []) {
+    const period = Number(value)
+    const last = runs.at(-1)
+    if (last && last.end + 1 === period) last.end = period
+    else runs.push({ start: period, end: period })
+  }
+  return runs
+})
+let slotRequest
+function slotsFor(blockId) {
+  const id = scheduleId.value
+  if (slotRequest?.id === id && slotRequest.blockId === blockId && slotRequest.events === sch.events) return slotRequest.promise
+  const promise = getAvailableSlots(id, blockId)
+  slotRequest = { id, blockId, events: sch.events, promise }
+  promise.catch(() => { if (slotRequest?.promise === promise) slotRequest = null })
+  return promise
+}
 let dragCard
 function clearDragCard() {
   dragCard?.remove()
@@ -133,6 +155,7 @@ function followPointer(event) {
 function holdLesson(block, event) {
   if (!editing.value || !block.blockId || savingMove.value || event.pointerType !== 'mouse' || event.button !== 0) return
   clearDragCard()
+  slotsFor(block.blockId)
   const source = event.currentTarget
   const style = getComputedStyle(source)
   dragCard = document.createElement('div')
@@ -151,6 +174,8 @@ function holdLesson(block, event) {
 }
 let selectionVersion = 0
 function resetMove() {
+  hoverTarget.value = null
+  mergeIndex.value = 0
   cutAt.value = 1
   selectionVersion++
   destinations.value = []
@@ -181,7 +206,7 @@ async function selectMove(block, drag) {
   cutAt.value = Math.max(1, (activeEvent.value?.timeslot_ids.length ?? 1) - 1)
   moveMessage.value = 'กำลังค้นหาช่องว่าง…'
   try {
-    const { options } = await getAvailableSlots(scheduleId.value, block.blockId)
+    const { options } = await slotsFor(block.blockId)
     if (version !== selectionVersion || savingMove.value) return
     const event = sch.events.find(item => item.block_id === block.blockId)
     destinations.value = options.flatMap(option => {
@@ -213,26 +238,22 @@ async function splitBlock() {
 }
 
 async function saveEdit(payload) {
+  if (savingMove.value) return
   const id = scheduleId.value
   const version = selectionVersion
   savingMove.value = true
   moveMessage.value = 'กำลังตรวจสอบและบันทึก…'
   try {
-    const preview = await editSchedule(id, { ...payload, dryRun: true })
-    if (version !== selectionVersion) return
-    if (!preview.validation?.valid) {
-      moveMessage.value = preview.validation?.rules?.find(rule => !rule.passed)?.examples?.[0] || 'ย้ายไม่ได้เนื่องจากขัดกับเงื่อนไขการจัดตาราง'
-      return
-    }
-    const result = await editSchedule(id, payload)
+    const result = await editSchedule(id, { ...payload, requireValid: true })
     sch.applyEdit(result)
     if (version === selectionVersion) {
       resetMove()
-      moveMessage.value = payload.action === 'split' ? 'แบ่งบล็อกแล้ว เลือกส่วนที่ต้องการย้าย' : 'บันทึกตำแหน่งใหม่แล้ว'
+      moveMessage.value = payload.action === 'merge' ? 'รวมคาบแล้ว' : payload.action === 'split' ? 'แบ่งบล็อกแล้ว เลือกส่วนที่ต้องการย้าย' : 'บันทึกตำแหน่งใหม่แล้ว'
     }
   } catch (error) {
     if (version === selectionVersion) moveMessage.value = error.message
   } finally {
+    hoverTarget.value = null
     savingMove.value = false
   }
 }
@@ -541,7 +562,7 @@ async function downloadImage() {
 
         <div v-if="!isMock && !sch.loading && sch.events.some(item => item.block_id)" class="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
           <button type="button" class="workflow-secondary" :disabled="savingMove" :aria-pressed="editing" @click="toggleEditing">
-            {{ editing ? 'จบการย้ายคาบ' : 'ย้ายหรือแบ่งคาบ' }}
+            {{ editing ? 'จบการย้ายคาบ' : 'ย้าย แบ่ง หรือรวมคาบ' }}
           </button>
           <div v-if="editing && activeEvent?.timeslot_ids?.length > 1" class="flex flex-wrap items-center gap-2">
             <label class="text-sm font-medium">
@@ -551,6 +572,17 @@ async function downloadImage() {
               </select>
             </label>
             <button type="button" class="workflow-secondary" :disabled="savingMove" @click="splitBlock">แบ่งบล็อก</button>
+          </div>
+          <div v-if="editing && mergeOptions.length" class="flex flex-wrap items-center gap-2">
+            <label class="text-sm font-medium"><span>ช่วงคาบที่จะรวม</span>
+              <select v-model.number="mergeIndex" :disabled="savingMove" class="rounded-lg border border-slate-300 bg-white px-2 py-2 text-slate-900">
+                <option v-for="(choice, index) in mergeOptions" :key="choice.blockIds.join('|')" :value="index">
+                  {{ choice.periods.join(' + ') }} {{ choice.room ? ' · ' + (sch.masters.rooms[choice.room] || choice.room) : '' }}
+                </option>
+              </select>
+            </label>
+            <button type="button" class="workflow-secondary" :disabled="savingMove"
+              @click="saveEdit({ action: 'merge', blockIds: mergeOptions[mergeIndex].blockIds })">รวมคาบ</button>
           </div>
           <p v-if="editing" role="status" class="text-sm text-slate-700">{{ moveMessage || 'ลากหรือแตะคาบที่ต้องการย้าย' }}</p>
         </div>
@@ -607,7 +639,7 @@ async function downloadImage() {
                 :class="[{ 'cursor-grab': editing && b.blockId, 'ring-2 ring-primary-700': editing && movingBlock === b.blockId }, mode === 'formal' ? 'schedule-formal-lesson border-r border-b border-black bg-white' : 'schedule-lesson rounded-lg border-2 shadow-sm']"
                 :style="blockStyle(b)" :aria-label="`${[b.subjectId, subjectName(b.subjectId)].filter(Boolean).join(' ')}, ${DAY_TH[b.day]}, ${hhmm(b.start)} ถึง ${hhmm(b.end)}`"
                 :draggable="editing && !!b.blockId && !savingMove"
-                @pointerdown="holdLesson(b, $event)" @dragend="clearDragCard" @dragstart="selectMove(b, $event)" @click="editing ? selectMove(b) : open(b)">
+                @pointerdown="holdLesson(b, $event)" @dragend="clearDragCard(); if (!savingMove) hoverTarget = null" @dragstart="selectMove(b, $event)" @click="editing ? selectMove(b) : open(b)">
                 <span class="font-bold [overflow-wrap:anywhere]">{{ b.subjectId }}</span>
                 <span v-if="subjectName(b.subjectId)" :data-no-translate="b.subjectId === 'HOMEROOM' ? null : ''" :class="{ 'line-clamp-2': b.span === 1 }" class="schedule-subject-name font-medium [overflow-wrap:anywhere]">{{ subjectName(b.subjectId) }}</span>
                 <span v-for="(line, li) in lines(b).filter(Boolean)" :key="li" :data-no-translate="line.startsWith('ร่วมกับ ') ? null : ''"
@@ -616,11 +648,15 @@ async function downloadImage() {
               <button v-for="target in destinations" :key="target.timeslot_ids[0]" type="button"
                 class="move-target z-[11] border-2 border-dashed border-emerald-700 bg-emerald-100 px-1 text-xs font-bold text-emerald-950"
                 :style="{ gridRow: target.day + 2, gridColumn: col(Number(target.periods[0])) }"
-                :disabled="savingMove" @dragover.prevent @drop.prevent="placeMove(target, $event)" @click="placeMove(target)">
+                :disabled="savingMove" @dragover.prevent="hoverTarget = target" @focus="hoverTarget = target" @blur="hoverTarget = null"
+                @dragleave="!$event.currentTarget.contains($event.relatedTarget) && (hoverTarget = null)" @drop.prevent="placeMove(target, $event)" @click="placeMove(target)">
                 <span class="sr-only">{{ DAY_TH[target.day] }} · {{ target.periods.join(', ') }}</span>
                 ย้ายมาที่นี่
                 <span v-if="target.roomChanged" class="block"><span>เปลี่ยนห้องเป็น</span> {{ sch.masters.rooms[target.room] || target.room }}</span>
               </button>
+              <div v-for="run in previewRuns" :key="run.start" aria-hidden="true"
+                class="move-target pointer-events-none z-[12] rounded border-[3px] border-emerald-700 bg-emerald-500/20"
+                :style="{ gridRow: hoverTarget.day + 2, gridColumn: col(run.start) + ' / span ' + (run.end - run.start + 1) }"></div>
             </div>
           </div>
         </div>

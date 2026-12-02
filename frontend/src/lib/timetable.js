@@ -140,3 +140,31 @@ export function subjectColors(rows) {
     }),
   )
 }
+// Each choice is a continuous run containing the selected block.
+export function mergeChoices(events, selected) {
+  if (!selected) return []
+  const groupsKey = event => JSON.stringify([...event.group_ids].map(String).sort())
+  const groups = groupsKey(selected)
+  const matches = events.filter(event => event.day === selected.day && event.subject_id === selected.subject_id
+    && event.teacher_id === selected.teacher_id && groupsKey(event) === groups && event.periods?.length)
+    .sort((a, b) => Math.min(...a.periods) - Math.min(...b.periods))
+  const index = matches.indexOf(selected)
+  if (index < 0) return []
+  function adjacent(left, right) {
+    const end = Math.max(...left.periods)
+    return Math.min(...right.periods) === (end === 4 ? 6 : end + 1)
+  }
+  let first = index
+  let last = index
+  while (first > 0 && adjacent(matches[first - 1], matches[first])) first--
+  while (last + 1 < matches.length && adjacent(matches[last], matches[last + 1])) last++
+  const choices = []
+  for (let start = first; start <= index; start++) {
+    for (let end = index; end <= last; end++) {
+      if (start === end) continue
+      const run = matches.slice(start, end + 1)
+      choices.push({ blockIds: run.map(event => event.block_id), periods: run.flatMap(event => event.periods), room: run[0].room_id })
+    }
+  }
+  return choices
+}

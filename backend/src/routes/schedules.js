@@ -153,7 +153,7 @@ export function createSchedulesRouter(store) {
         throw new AppError(404, 'DATASET_NOT_FOUND', 'ไม่พบชุดข้อมูลต้นทางสำหรับแก้ไขตารางสอน')
       }
 
-      const { action, dryRun = false, ...payload } = req.body || {}
+      const { action, dryRun = false, requireValid = false, ...payload } = req.body || {}
       const edited = applyScheduleEdit({
         schedule,
         tables: ds.tables,
@@ -169,6 +169,10 @@ export function createSchedulesRouter(store) {
         rules: schedule.rules,
       })
 
+      if (requireValid === true && !validation.valid) {
+        const rule = validation.rules.find(item => !item.passed)
+        throw new AppError(422, 'INVALID_SCHEDULE_EDIT', rule?.examples?.[0] || 'การแก้ไขขัดกับกฎการจัดตาราง')
+      }
       if (!dryRun) {
         schedule.advisorMap = advisorMap
         schedule.events = edited.events
