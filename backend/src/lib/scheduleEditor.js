@@ -348,6 +348,89 @@ export function applyScheduleEdit({ schedule, tables, action, payload = {} }) {
 
     events.splice(idx, 1, partA, partB)
     affectedBlockIds = [partA.block_id, partB.block_id]
+  } else if (act === 'merge') {
+    const rawIds = Array.isArray(payload.blockIds || payload.block_ids)
+      ? payload.blockIds || payload.block_ids
+      : [payload.blockIdA || payload.block_id_a, payload.blockIdB || payload.block_id_b].filter(Boolean)
+
+    const uniqueIds = [...new Set(rawIds.map(String))]
+    if (uniqueIds.length < 2) {
+      throw new AppError(400, 'INVALID_INPUT', 'กรุณาเลือกคาบเรียนอย่างน้อย 2 บล็อกเพื่อรวมเข้าด้วยกัน')
+    }
+
+    const indices = uniqueIds.map((id) => findBlockIdx(id))
+    if (indices.some((i) => i === -1)) {
+      throw new AppError(404, 'BLOCK_NOT_FOUND', 'ไม่พบคาบเรียนที่ต้องการรวมเข้าด้วยกัน')
+    }
+
+    const selected = indices.map((i) => events[i])
+    const first = selected[0]
+    const normGroups = (g) => [...(g || [])].map(String).sort().join(',')
+
+    for (const blk of selected.slice(1)) {
+      if (String(blk.subject_id) !== String(first.subject_id)) {
+        throw new AppError(400, 'MERGE_MISMATCH', 'สามารถรวมได้เฉพาะบล็อกที่เป็นรายวิชาเดียวกันเท่านั้น')
+      }
+      if (String(blk.teacher_id || '') !== String(first.teacher_id || '')) {
+        throw new AppError(400, 'MERGE_MISMATCH', 'สามารถรวมได้เฉพาะบล็อกที่มีครูผู้สอนคนเดียวกันเท่านั้น')
+      }
+      if (normGroups(blk.group_ids) !== normGroups(first.group_ids)) {
+        throw new AppError(400, 'MERGE_MISMATCH', 'สามารถรวมได้เฉพาะบล็อกที่มีกลุ่มเรียนชุดเดียวกันเท่านั้น')
+      }
+      if (String(blk.day) !== String(first.day)) {
+        throw new AppError(400, 'MERGE_MISMATCH', 'สามารถรวมได้เฉพาะบล็อกที่อยู่ในวันเดียวกันเท่านั้น')
+      }
+    }
+
+    // Sort blocks chronologically and combine timeslots/periods
+    selected.sort((a, b) => Math.min(...(a.periods || [0])) - Math.min(...(b.periods || [0])))
+    const combinedPairs = []
+    for (const blk of selected) {
+      for (let k = 0; k < blk.timeslot_ids.length; k++) {
+        combinedPairs.push({ tsId: blk.timeslot_ids[k], period: Number(blk.periods[k]) })
+      }
+    }
+    combinedPairs.sort((a, b) => a.period - b.period)
+
+    for (let k = 1; k < combinedPairs.length; k++) {
+      const prevP = combinedPairs[k - 1].period
+      const curP = combinedPairs[k].period
+      if (curP !== prevP + 1 && !(prevP === 4 && curP === 6)) {
+        throw new AppError(
+          400,
+          'MERGE_NOT_CONTIGUOUS',
+          'ไม่สามารถรวมได้ เนื่องจากคาบเรียนไม่ได้อยู่ติดกัน (อนุญาตเฉพาะคาบต่อเนื่องหรือคั่นด้วยพักกลางวันคาบ 5)'
+        )
+      }
+    }
+
+    // Adopt the first period's room by default (satisfies First-Period Room Rule)
+    const explicitRoom = payload.roomId !== undefined ? payload.roomId : payload.room_id
+    const mergedRoomId = explicitRoom !== undefined ? (explicitRoom ? String(explicitRoom) : null) : selected[0].room_id
+    const mergedRoomLabel =
+      mergedRoomId ||
+      (selected[0].kind === 'homeroom'
+        ? 'กิจกรรมโฮมรูม (ไม่ระบุห้อง)'
+        : 'กิจกรรมพัฒนาผู้เรียน (ไม่ระบุห้อง)')
+
+    const suffix = crypto.randomUUID().slice(0, 6)
+    const mergedBlock = {
+      ...structuredClone(selected[0]),
+      block_id: `${selected[0].event_id}_m_${suffix}`,
+      timeslot_ids: combinedPairs.map((p) => p.tsId),
+      periods: combinedPairs.map((p) => p.period),
+      room_id: mergedRoomId,
+      room_label: mergedRoomLabel,
+    }
+
+    // Remove all old indices in descending order and insert merged block at the earliest index
+    const sortedIndicesDesc = [...new Set(indices)].sort((a, b) => b - a)
+    const insertAt = sortedIndicesDesc[sortedIndicesDesc.length - 1]
+    for (const i of sortedIndicesDesc) {
+      events.splice(i, 1)
+    }
+    events.splice(insertAt, 0, mergedBlock)
+    affectedBlockIds = [mergedBlock.block_id]
   } else if (act === 'delete' || act === 'remove') {
     const blockId = payload.blockId || payload.block_id || payload.eventId || payload.event_id
     const idx = findBlockIdx(blockId)
@@ -360,7 +443,7 @@ export function applyScheduleEdit({ schedule, tables, action, payload = {} }) {
     throw new AppError(
       400,
       'INVALID_ACTION',
-      'รองรับเฉพาะคำสั่ง move, swap, split (cut) และ delete เท่านั้น'
+      'รองรับเฉพาะคำสั่ง move, swap, split (cut), merge และ delete เท่านั้น'
     )
   }
 

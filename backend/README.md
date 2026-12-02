@@ -50,7 +50,7 @@ All authenticated routes use same-origin / credentialed HTTP-only cookies (`ai_s
 | Solve | `POST /api/solve-jobs` | Header `Idempotency-Key: <uuid>`, returns `202 { jobId, status }`; `422 POLICY_UNRESOLVED` if blocking issues or missing homeroom advisor |
 | Solve | `GET /api/solve-jobs/:id`, `POST /api/solve-jobs/:id/cancel` | Poll every ~1.5s until `succeeded` / `failed` / `cancelled` |
 | Schedules | `GET /api/schedules`, `GET /api/schedules/:id`, `POST /api/schedules/:id/validate`, `POST /api/schedules/:id/save` | Independent validation + save |
-| Manual Edit | `POST /api/schedules/:id/edit` | `{ action: 'move' \| 'swap' \| 'split' \| 'delete', dryRun?, ... }` — live validation + RTDB save; `split` cuts down to 1-period blocks |
+| Manual Edit | `POST /api/schedules/:id/edit` | `{ action: 'move' \| 'swap' \| 'split' \| 'merge' \| 'delete', dryRun?, ... }` — live validation + RTDB save; `split` cuts down to 1-period blocks, `merge` recombines adjacent same-subject blocks |
 | Slot Assist | `POST /api/schedules/:id/available-slots` | `{ blockId, length? }` — returns all conflict-free target slots & available rooms |
 | Export | `GET /api/schedules/:id/export?format=csv\|report` | CSV header order: `group_id,timeslot_id,subject_id,teacher_id,room_id` |
 | Cleaned | `GET /api/datasets/:id/cleaned/:type`, `GET /api/datasets/:id/cleaning-log` | Cleaned table JSON & audit log |
