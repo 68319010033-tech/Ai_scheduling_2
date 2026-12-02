@@ -114,6 +114,29 @@ const destinations = ref([])
 const moveMessage = ref('')
 const savingMove = ref(false)
 const activeEvent = computed(() => sch.events.find(item => item.block_id === movingBlock.value))
+const editTool = ref('move')
+const blockedSlots = ref([])
+const inspected = ref(null)
+const editError = ref(false)
+const dragging = ref(false)
+const reasons = {
+  group: 'กลุ่มเรียนมีวิชาอื่นในช่วงนี้',
+  teacher: 'ครูมีคาบสอนอื่นในช่วงนี้',
+  meeting: 'ครูติดประชุมหัวหน้า',
+  activity: 'กิจกรรมต้องอยู่วันพุธ คาบ 8–9',
+  daily: 'กลุ่มจะเรียนเกิน 10 คาบในวันนี้',
+  duration: 'คาบต่อเนื่องเหลือไม่พอสำหรับทั้งบล็อก',
+  room: 'ไม่มีห้องที่ใช้ได้ตลอดช่วงนี้',
+  currentRoom: 'ห้องที่กำลังดูไม่ว่างตลอดช่วงนี้',
+  lunch: 'คาบพักกลางวัน',
+  original: 'ตำแหน่งเดิมของบล็อก',
+  missing: 'ไม่มีช่วงเวลานี้ในไฟล์คาบเรียน',
+  unavailable: 'ระบบไม่เสนอช่วงเวลานี้สำหรับบล็อกที่เลือก',
+}
+function inspectSlot(slot) {
+  inspected.value = slot
+  hoverTarget.value = null
+}
 const cutAt = ref(1)
 const mergeOptions = computed(() => mergeChoices(sch.events, activeEvent.value))
 const mergeIndex = ref(0)
@@ -174,6 +197,10 @@ function holdLesson(block, event) {
 }
 let selectionVersion = 0
 function resetMove() {
+  editError.value = false
+  inspected.value = null
+  blockedSlots.value = []
+  editTool.value = 'move'
   hoverTarget.value = null
   mergeIndex.value = 0
   cutAt.value = 1
@@ -192,10 +219,12 @@ onBeforeUnmount(() => { resetMove(); clearDragCard() })
 async function selectMove(block, drag) {
   if (!editing.value || savingMove.value || !block.blockId || sch.scheduleId !== scheduleId.value) return
   if (drag) {
+    editTool.value = 'move'
     if (dragCard) {
       drag.dataTransfer.setDragImage(dragCard, 14, 14)
       requestAnimationFrame(clearDragCard)
     }
+    dragging.value = true
     drag.dataTransfer.effectAllowed = 'move'
     drag.dataTransfer.setData('text/plain', block.blockId)
   }
@@ -206,19 +235,35 @@ async function selectMove(block, drag) {
   cutAt.value = Math.max(1, (activeEvent.value?.timeslot_ids.length ?? 1) - 1)
   moveMessage.value = 'กำลังค้นหาช่องว่าง…'
   try {
-    const { options } = await slotsFor(block.blockId)
+    const { options, blocked = [] } = await slotsFor(block.blockId)
     if (version !== selectionVersion || savingMove.value) return
     const event = sch.events.find(item => item.block_id === block.blockId)
+    const bySlot = new Map(blocked.map(item => [String(item.timeslot_id), item.reason]))
     destinations.value = options.flatMap(option => {
       if (!option.timeslot_ids?.length || !option.availableRooms?.length) return []
-      if (event?.timeslot_ids?.every((slot, i) => String(slot) === String(option.timeslot_ids[i]))) return []
+      if (event?.timeslot_ids?.every((slot, i) => String(slot) === String(option.timeslot_ids[i]))) {
+        bySlot.set(String(option.timeslot_ids[0]), 'original')
+        return []
+      }
       const keepRoom = option.availableRooms.includes(block.roomId)
-      if (kind.value === 'room' && !keepRoom) return []
+      if (kind.value === 'room' && !keepRoom) {
+        bySlot.set(String(option.timeslot_ids[0]), 'currentRoom')
+        return []
+      }
       const room = keepRoom ? block.roomId : option.availableRooms[0]
       const day = dayIndex(sch.masters.timeslots[option.timeslot_ids[0]]?.day ?? option.day)
       if (day < 0) return []
       return [{ ...option, day, room, roomChanged: !keepRoom }]
     })
+    const slotIds = new Map(Object.entries(sch.masters.timeslots).map(([id, ts]) => [dayIndex(ts.day) + '-' + Number(ts.period), id]))
+    const allowed = new Set(destinations.value.map(item => String(item.timeslot_ids[0])))
+    blockedSlots.value = DAY_TH.flatMap((_, day) => periods.flatMap(period => {
+      const key = day + '-' + period
+      const id = slotIds.get(key)
+      if (allowed.has(id)) return []
+      const reason = LUNCH.includes(period) ? 'lunch' : !id ? 'missing' : bySlot.get(id) || 'unavailable'
+      return [{ key, day, period, reason: reasons[reason] || reasons.unavailable }]
+    }))
     moveMessage.value = destinations.value.length ? 'วางหรือแตะช่องสีเขียวเพื่อย้ายทั้งบล็อก' : 'ไม่พบช่วงเวลาว่างสำหรับคาบนี้'
   } catch (error) {
     if (version === selectionVersion) moveMessage.value = error.message
@@ -241,6 +286,7 @@ async function saveEdit(payload) {
   if (savingMove.value) return
   const id = scheduleId.value
   const version = selectionVersion
+  editError.value = false
   savingMove.value = true
   moveMessage.value = 'กำลังตรวจสอบและบันทึก…'
   try {
@@ -251,7 +297,21 @@ async function saveEdit(payload) {
       moveMessage.value = payload.action === 'merge' ? 'รวมคาบแล้ว' : payload.action === 'split' ? 'แบ่งบล็อกแล้ว เลือกส่วนที่ต้องการย้าย' : 'บันทึกตำแหน่งใหม่แล้ว'
     }
   } catch (error) {
-    if (version === selectionVersion) moveMessage.value = error.message
+    if (version === selectionVersion) {
+      editError.value = true
+      moveMessage.value = error.message
+      if (payload.action === 'move' && error.code === 'INVALID_SCHEDULE_EDIT') {
+        const rejected = destinations.value.find(item => item.timeslot_ids === payload.timeslotIds)
+        if (rejected) {
+          const period = Number(rejected.periods[0])
+          const slot = { day: rejected.day, period, key: rejected.day + '-' + period, reason: error.message }
+          blockedSlots.value.push(slot)
+          destinations.value = destinations.value.filter(item => item !== rejected)
+          inspectSlot(slot)
+          slotRequest = null
+        }
+      }
+    }
   } finally {
     hoverTarget.value = null
     savingMove.value = false
@@ -560,11 +620,23 @@ async function downloadImage() {
           </span>
         </div>
 
-        <div v-if="!isMock && !sch.loading && sch.events.some(item => item.block_id)" class="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
-          <button type="button" class="workflow-secondary" :disabled="savingMove" :aria-pressed="editing" @click="toggleEditing">
-            {{ editing ? 'จบการย้ายคาบ' : 'ย้าย แบ่ง หรือรวมคาบ' }}
-          </button>
-          <div v-if="editing && activeEvent?.timeslot_ids?.length > 1" class="flex flex-wrap items-center gap-2">
+        <div v-if="!isMock && !sch.loading && sch.events.some(item => item.block_id)" class="border-b border-slate-200 bg-slate-50 px-4 py-3 sm:px-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div v-if="editing" class="min-w-0">
+              <strong>{{ activeEvent?.subject_id || 'เลือกคาบที่ต้องการแก้ไข' }}</strong>
+              <span v-if="activeEvent" class="ml-2 text-sm text-slate-600" data-no-translate>{{ subjectName(activeEvent.subject_id) }}</span>
+            </div>
+            <button type="button" class="workflow-secondary" :disabled="savingMove" :aria-pressed="editing" @click="toggleEditing">
+              {{ editing ? 'เสร็จสิ้น' : 'แก้ไขตารางสอน' }}
+            </button>
+          </div>
+          <div v-if="editing && activeEvent" class="mt-3 flex flex-wrap gap-1" role="group" aria-label="แก้ไขตารางสอน">
+            <button v-for="tool in [{ id: 'move', label: 'ย้ายคาบเรียน' }, { id: 'split', label: 'แบ่งบล็อก' }, { id: 'merge', label: 'รวมคาบ' }]" :key="tool.id"
+              type="button" :aria-pressed="editTool === tool.id" :disabled="savingMove || (tool.id === 'split' && activeEvent.timeslot_ids.length < 2) || (tool.id === 'merge' && !mergeOptions.length)"
+              class="min-h-10 rounded-lg px-4 text-sm font-semibold disabled:opacity-50" :class="editTool === tool.id ? 'bg-primary-700 text-white' : 'bg-white text-slate-700'"
+              @click="editTool = tool.id; inspected = null; hoverTarget = null">{{ tool.label }}</button>
+          </div>
+          <div v-if="editing && editTool === 'split' && activeEvent?.timeslot_ids?.length > 1" class="mt-3 flex flex-wrap items-center gap-2">
             <label class="text-sm font-medium">
               <span>แบ่งบล็อกของ</span> <strong>{{ activeEvent.subject_id }}</strong>
               <select v-model.number="cutAt" :disabled="savingMove" class="ml-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-slate-900">
@@ -573,7 +645,7 @@ async function downloadImage() {
             </label>
             <button type="button" class="workflow-secondary" :disabled="savingMove" @click="splitBlock">แบ่งบล็อก</button>
           </div>
-          <div v-if="editing && mergeOptions.length" class="flex flex-wrap items-center gap-2">
+          <div v-if="editing && editTool === 'merge' && mergeOptions.length" class="mt-3 flex flex-wrap items-center gap-2">
             <label class="text-sm font-medium"><span>ช่วงคาบที่จะรวม</span>
               <select v-model.number="mergeIndex" :disabled="savingMove" class="rounded-lg border border-slate-300 bg-white px-2 py-2 text-slate-900">
                 <option v-for="(choice, index) in mergeOptions" :key="choice.blockIds.join('|')" :value="index">
@@ -584,9 +656,12 @@ async function downloadImage() {
             <button type="button" class="workflow-secondary" :disabled="savingMove"
               @click="saveEdit({ action: 'merge', blockIds: mergeOptions[mergeIndex].blockIds })">รวมคาบ</button>
           </div>
-          <p v-if="editing" role="status" class="text-sm text-slate-700">{{ moveMessage || 'ลากหรือแตะคาบที่ต้องการย้าย' }}</p>
+          <p v-if="editing && (editTool === 'move' || savingMove || editError)" role="status" class="mt-2 text-sm" :class="editError ? 'text-red-700' : 'text-slate-700'">{{ moveMessage || 'ลากหรือแตะคาบที่ต้องการย้าย' }}</p>
         </div>
 
+        <p v-if="editing && editTool === 'move' && blockedSlots.length" class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-700 sm:px-5">
+          <span aria-hidden="true">⊘</span><span>ช่องลายแดงวางไม่ได้ แตะเครื่องหมายเพื่อดูเหตุผล</span>
+        </p>
         <fieldset v-if="availableRules.length && !sch.loading" class="min-w-0 border-b border-slate-200 px-4 py-3 sm:px-5">
           <legend class="sr-only">กรองตารางตามเงื่อนไข</legend>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -639,16 +714,26 @@ async function downloadImage() {
                 :class="[{ 'cursor-grab': editing && b.blockId, 'ring-2 ring-primary-700': editing && movingBlock === b.blockId }, mode === 'formal' ? 'schedule-formal-lesson border-r border-b border-black bg-white' : 'schedule-lesson rounded-lg border-2 shadow-sm']"
                 :style="blockStyle(b)" :aria-label="`${[b.subjectId, subjectName(b.subjectId)].filter(Boolean).join(' ')}, ${DAY_TH[b.day]}, ${hhmm(b.start)} ถึง ${hhmm(b.end)}`"
                 :draggable="editing && !!b.blockId && !savingMove"
-                @pointerdown="holdLesson(b, $event)" @dragend="clearDragCard(); if (!savingMove) hoverTarget = null" @dragstart="selectMove(b, $event)" @click="editing ? selectMove(b) : open(b)">
+                @pointerdown="holdLesson(b, $event)" @dragend="dragging = false; clearDragCard(); if (!savingMove) hoverTarget = null" @dragstart="selectMove(b, $event)" @click="editing ? selectMove(b) : open(b)">
                 <span class="font-bold [overflow-wrap:anywhere]">{{ b.subjectId }}</span>
                 <span v-if="subjectName(b.subjectId)" :data-no-translate="b.subjectId === 'HOMEROOM' ? null : ''" :class="{ 'line-clamp-2': b.span === 1 }" class="schedule-subject-name font-medium [overflow-wrap:anywhere]">{{ subjectName(b.subjectId) }}</span>
                 <span v-for="(line, li) in lines(b).filter(Boolean)" :key="li" :data-no-translate="line.startsWith('ร่วมกับ ') ? null : ''"
                   class="opacity-80 [overflow-wrap:anywhere]">{{ line }}</span>
               </button>
-              <button v-for="target in destinations" :key="target.timeslot_ids[0]" type="button"
+              <div v-for="slot in (editTool === 'move' ? blockedSlots : [])" :key="slot.key" class="move-target blocked-slot"
+                :class="{ 'blocked-drag': dragging, 'blocked-detail': inspected?.key === slot.key }"
+                :style="{ gridRow: slot.day + 2, gridColumn: col(slot.period) }"
+                @dragenter.prevent="inspectSlot(slot)" @dragover.prevent="inspectSlot(slot)" @drop.prevent="inspectSlot(slot)">
+                <button type="button" class="blocked-mark" @focus="inspectSlot(slot)" @mouseenter="inspectSlot(slot)" @click="inspectSlot(slot)"
+                  @mouseleave="inspected = null" @blur="inspected = null" :aria-label="[DAY_TH[slot.day], slot.period, slot.reason].join(' · ')">
+                  <span aria-hidden="true">⊘</span>
+                </button>
+                <span v-if="inspected?.key === slot.key" class="blocked-reason">{{ slot.reason }}</span>
+              </div>
+              <button v-for="target in (editTool === 'move' ? destinations : [])" :key="target.timeslot_ids[0]" type="button"
                 class="move-target z-[11] border-2 border-dashed border-emerald-700 bg-emerald-100 px-1 text-xs font-bold text-emerald-950"
                 :style="{ gridRow: target.day + 2, gridColumn: col(Number(target.periods[0])) }"
-                :disabled="savingMove" @dragover.prevent="hoverTarget = target" @focus="hoverTarget = target" @blur="hoverTarget = null"
+                :disabled="savingMove" @dragover.prevent="inspected = null; hoverTarget = target" @focus="hoverTarget = target" @blur="hoverTarget = null"
                 @dragleave="!$event.currentTarget.contains($event.relatedTarget) && (hoverTarget = null)" @drop.prevent="placeMove(target, $event)" @click="placeMove(target)">
                 <span class="sr-only">{{ DAY_TH[target.day] }} · {{ target.periods.join(', ') }}</span>
                 ย้ายมาที่นี่
@@ -720,6 +805,26 @@ async function downloadImage() {
   </main>
 </template>
 <style scoped>
+.blocked-slot {
+  position: relative;
+  z-index: 11;
+  pointer-events: none;
+  border-radius: .35rem;
+  box-shadow: inset 0 0 0 1px #b6505e;
+  background: repeating-linear-gradient(135deg, transparent 0 8px, rgb(168 40 57 / 9%) 8px 10px);
+}
+.blocked-drag { pointer-events: auto; }
+.blocked-mark {
+  position: absolute; right: 1px; bottom: 1px; pointer-events: auto;
+  display: grid; place-items: center; min-width: 24px; min-height: 24px;
+  background: #84243a; color: white; border-radius: .35rem;
+}
+.blocked-detail { z-index: 13; box-shadow: inset 0 0 0 2px #a82640; }
+.blocked-reason {
+  position: absolute; inset: auto 0 0; padding: .35rem;
+  background: #742438; color: white; font-size: .75rem; line-height: 1.3; text-align: center;
+}
+
 :global(.held-lesson) {
   position: fixed;
   z-index: 1000;

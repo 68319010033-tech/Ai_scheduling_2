@@ -13,12 +13,12 @@ function isTuesday(day) {
   return d === 'tue' || d === 'tuesday' || d === 'อังคาร' || d === 'วันอังคาร' || d === '2'
 }
 
-function isWednesday(day) {
+export function isWednesday(day) {
   const d = String(day || '').trim().toLowerCase()
   return d === 'wed' || d === 'wednesday' || d === 'พุธ' || d === 'วันพุธ' || d === '3'
 }
 
-function isActivitySubject(subject) {
+export function isActivitySubject(subject) {
   if (!subject) return false
   if (ACTIVITY_SUBJECT_IDS.has(String(subject.subject_id))) return true
   return String(subject.subject_name || '').includes('กิจกรรม')

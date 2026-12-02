@@ -18,6 +18,21 @@ const supportedLocale = (value) => ['th', 'en', 'zh-CN'].includes(value) ? value
 export const locale = ref(supportedLocale(readStorage(STORAGE_LOCALE, 'th')))
 
 const en = {
+  "กลุ่มเรียนมีวิชาอื่นในช่วงนี้": "The group already has a class in this interval.",
+  "ครูมีคาบสอนอื่นในช่วงนี้": "The teacher is teaching during this interval.",
+  "ครูติดประชุมหัวหน้า": "The teacher has a department head meeting.",
+  "กิจกรรมต้องอยู่วันพุธ คาบ 8–9": "Activities must stay in Wednesday periods 8–9.",
+  "กลุ่มจะเรียนเกิน 10 คาบในวันนี้": "The group would exceed 10 periods that day.",
+  "คาบต่อเนื่องเหลือไม่พอสำหรับทั้งบล็อก": "Too few consecutive periods for this block.",
+  "ไม่มีห้องที่ใช้ได้ตลอดช่วงนี้": "No suitable room is available for the whole block.",
+  "ห้องที่กำลังดูไม่ว่างตลอดช่วงนี้": "This room is unavailable for part of the block.",
+  "คาบพักกลางวัน": "Lunch break",
+  "ตำแหน่งเดิมของบล็อก": "Current position of this block.",
+  "ไม่มีช่วงเวลานี้ในไฟล์คาบเรียน": "This period is missing from the timeslot file.",
+  "ระบบไม่เสนอช่วงเวลานี้สำหรับบล็อกที่เลือก": "This start is unavailable for the selected block.",
+  "เลือกคาบที่ต้องการแก้ไข": "Select a lesson to edit",
+  "แก้ไขตารางสอน": "Edit timetable",
+  "ช่องลายแดงวางไม่ได้ แตะเครื่องหมายเพื่อดูเหตุผล": "Striped cells are unavailable. Select the symbol to see why.",
   "รวมคาบแล้ว": "Lessons merged.",
   "ช่วงคาบที่จะรวม": "Periods to merge",
   "รวมคาบ": "Merge lessons",
