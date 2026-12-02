@@ -538,7 +538,7 @@ export function findAvailableSlots({ schedule, tables, blockId, lengthOverride =
 
 
     for (let i = 0; i < daySlots.length; i++) {
-      const reject = reason => blocked.push({ timeslot_id: String(daySlots[i].timeslot_id), reason })
+      const reject = (reason, details) => blocked.push({ timeslot_id: String(daySlots[i].timeslot_id), reason, ...details })
       const chunk = daySlots.slice(i, i + length)
       if (chunk.length < length) { reject('duration'); continue }
       // Allow contiguous or lunch-bridged (P4 -> P6)
@@ -560,7 +560,7 @@ export function findAvailableSlots({ schedule, tables, blockId, lengthOverride =
       const hasGroupConflict = tsIds.some((id) =>
         (blk.group_ids || []).some((gid) => groupBusy.has(`${gid}::${id}`))
       )
-      if (hasGroupConflict) { reject('group'); continue }
+      if (hasGroupConflict) { reject('group', { timeslot_ids: tsIds }); continue }
       if (enabled['time.activity_lock'] && isActivitySubject(subj) &&
           (!isWednesday(day) || periods.some(p => ![8, 9].includes(p)))) {
         reject('activity')
@@ -572,7 +572,7 @@ export function findAvailableSlots({ schedule, tables, blockId, lengthOverride =
       }
 
       if (blk.teacher_id && tsIds.some(id => teacherBusy.has(`${blk.teacher_id}::${id}`))) {
-        reject('teacher')
+        reject('teacher', { timeslot_ids: tsIds })
         continue
       }
       if (exceedsDaily) { reject('daily'); continue }
@@ -585,7 +585,7 @@ export function findAvailableSlots({ schedule, tables, blockId, lengthOverride =
         availableRooms = candidateRooms.filter((rid) =>
           tsIds.every((id) => !roomBusy.has(`${rid}::${id}`))
         )
-        if (availableRooms.length === 0) { reject('room'); continue }
+        if (availableRooms.length === 0) { reject('room', { timeslot_ids: tsIds, room_ids: candidateRooms }); continue }
       }
 
       options.push({

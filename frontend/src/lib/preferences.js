@@ -18,6 +18,7 @@ const supportedLocale = (value) => ['th', 'en', 'zh-CN'].includes(value) ? value
 export const locale = ref(supportedLocale(readStorage(STORAGE_LOCALE, 'th')))
 
 const en = {
+  "คาบที่ชน": "Conflicting periods",
   "กลุ่มเรียนมีวิชาอื่นในช่วงนี้": "The group already has a class in this interval.",
   "ครูมีคาบสอนอื่นในช่วงนี้": "The teacher is teaching during this interval.",
   "ครูติดประชุมหัวหน้า": "The teacher has a department head meeting.",

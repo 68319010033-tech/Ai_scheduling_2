@@ -136,6 +136,39 @@ function inspectSlot(slot) {
   inspected.value = slot
   hoverTarget.value = null
 }
+const conflictDialog = ref(null)
+const conflictSlot = ref(null)
+function conflictLessons(slot) {
+  const detail = slot?.detail
+  const source = activeEvent.value
+  if (!source || !detail?.timeslot_ids?.length) return []
+  const requested = new Set(detail.timeslot_ids.map(String))
+  return sch.events.flatMap(event => {
+    if (event.block_id === source.block_id) return []
+    const matches = detail.reason === 'teacher' ? event.teacher_id === source.teacher_id
+      : detail.reason === 'group' ? event.group_ids.some(id => source.group_ids.includes(id))
+      : detail.room_ids?.includes(event.room_id)
+    if (!matches) return []
+    const slots = event.timeslot_ids.filter(id => requested.has(String(id)))
+    if (!slots.length) return []
+    const m = sch.masters
+    return [{
+      id: event.block_id,
+      teacher: m.teachers[event.teacher_id] || event.teacher_id,
+      subject: [event.subject_id, m.subjects[event.subject_id]].filter(Boolean).join(' · '),
+      groups: event.group_ids.map(id => m.groups[id] ? id + ' · ' + m.groups[id] : id).join(', '),
+      room: m.rooms[event.room_id] || event.room_id,
+      periods: slots.map(id => m.timeslots[id]?.period ?? id).join(', '),
+    }]
+  })
+}
+const hoverLessons = computed(() => conflictLessons(inspected.value))
+const dialogLessons = computed(() => conflictLessons(conflictSlot.value))
+function showConflict(slot) {
+  inspectSlot(slot)
+  conflictSlot.value = slot
+  conflictDialog.value?.showModal()
+}
 const cutAt = ref(1)
 const mergeOptions = computed(() => mergeChoices(sch.events, activeEvent.value))
 const mergeIndex = ref(0)
@@ -238,12 +271,12 @@ async function selectMove(block, drag) {
     if (version !== selectionVersion || savingMove.value) return
     const occupied = new Set(entityCells.value.map(cell => cell.day + '-' + cell.period))
     const isEmptyStart = (day, period) => !LUNCH.includes(period) && !occupied.has(day + '-' + period)
-    const bySlot = new Map(blocked.map(item => [String(item.timeslot_id), item.reason]))
+    const bySlot = new Map(blocked.map(item => [String(item.timeslot_id), item]))
     destinations.value = options.flatMap(option => {
       if (!option.timeslot_ids?.length || !option.availableRooms?.length) return []
       const keepRoom = option.availableRooms.includes(block.roomId)
       if (kind.value === 'room' && !keepRoom) {
-        bySlot.set(String(option.timeslot_ids[0]), 'currentRoom')
+        bySlot.set(String(option.timeslot_ids[0]), { reason: 'currentRoom', timeslot_ids: option.timeslot_ids, room_ids: [block.roomId] })
         return []
       }
       const room = keepRoom ? block.roomId : option.availableRooms[0]
@@ -257,8 +290,9 @@ async function selectMove(block, drag) {
       const key = day + '-' + period
       const id = slotIds.get(key)
       if (!isEmptyStart(day, period) || allowed.has(id)) return []
-      const reason = !id ? 'missing' : bySlot.get(id) || 'unavailable'
-      return [{ key, day, period, reason: reasons[reason] || reasons.unavailable }]
+      const detail = bySlot.get(id)
+      const reason = !id ? 'missing' : detail?.reason || 'unavailable'
+      return [{ key, day, period, detail, reason: reasons[reason] || reasons.unavailable }]
     }))
     moveMessage.value = destinations.value.length ? 'วางหรือแตะช่องสีเขียวเพื่อย้ายทั้งบล็อก' : 'ไม่พบช่วงเวลาว่างสำหรับคาบนี้'
   } catch (error) {
@@ -720,11 +754,11 @@ async function downloadImage() {
                 :class="{ 'blocked-drag': dragging, 'blocked-detail': inspected?.key === slot.key }"
                 :style="{ gridRow: slot.day + 2, gridColumn: col(slot.period) }"
                 @dragenter.prevent="inspectSlot(slot)" @dragover.prevent="inspectSlot(slot)" @drop.prevent="inspectSlot(slot)">
-                <button type="button" class="blocked-mark" @focus="inspectSlot(slot)" @mouseenter="inspectSlot(slot)" @click="inspectSlot(slot)"
+                <button type="button" class="blocked-mark" @focus="inspectSlot(slot)" @mouseenter="inspectSlot(slot)" @click="showConflict(slot)"
                   @mouseleave="inspected = null" @blur="inspected = null" :aria-label="[DAY_TH[slot.day], slot.period, slot.reason].join(' · ')">
                   <span aria-hidden="true">⊘</span>
                 </button>
-                <span v-if="inspected?.key === slot.key" class="blocked-reason">{{ slot.reason }}</span>
+                <span v-if="inspected?.key === slot.key" class="blocked-reason">{{ slot.reason }}<strong v-if="hoverLessons.length" class="block" data-no-translate>{{ hoverLessons[0].teacher }} · {{ hoverLessons[0].periods }}</strong></span>
               </div>
               <button v-for="target in (editTool === 'move' ? destinations : [])" :key="target.timeslot_ids[0]" type="button"
                 class="move-target z-[11] border-2 border-dashed border-emerald-700 bg-emerald-100 px-1 text-xs font-bold text-emerald-950"
@@ -764,6 +798,23 @@ async function downloadImage() {
         </div>
       </section>
     </template>
+
+    <dialog ref="conflictDialog" aria-labelledby="conflict-title" class="m-auto max-h-[85dvh] w-[min(92vw,30rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl backdrop:bg-black/40"
+      @click.self="conflictDialog.close()" @close="conflictSlot = null">
+      <template v-if="conflictSlot">
+        <h2 id="conflict-title" class="text-lg font-bold text-red-700">{{ conflictSlot.reason }}</h2>
+        <p class="mt-1 text-sm">{{ DAY_TH[conflictSlot.day] }} · <span>คาบ {{ conflictSlot.period }}</span></p>
+        <ul v-if="dialogLessons.length" class="mt-3 divide-y divide-slate-200">
+          <li v-for="lesson in dialogLessons" :key="lesson.id" class="space-y-1 py-3 text-sm">
+            <p><span>ครูผู้สอน</span> · <strong data-no-translate>{{ lesson.teacher }}</strong></p>
+            <p data-no-translate>{{ lesson.subject }}</p>
+            <p><span>กลุ่มเรียน</span> · <span data-no-translate>{{ lesson.groups }}</span></p>
+            <p><span>คาบที่ชน</span> · {{ lesson.periods }} <template v-if="lesson.room"> · <span>ห้องเรียน</span> <span data-no-translate>{{ lesson.room }}</span></template></p>
+          </li>
+        </ul>
+        <button autofocus class="workflow-secondary mt-4" @click="conflictDialog.close()">ปิดรายละเอียด</button>
+      </template>
+    </dialog>
 
     <dialog ref="dlg" aria-labelledby="timetable-lesson-title"
       class="m-auto w-[min(92vw,30rem)] rounded-2xl border border-slate-200 p-0 shadow-2xl backdrop:bg-black/40"
