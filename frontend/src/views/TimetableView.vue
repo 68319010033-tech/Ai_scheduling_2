@@ -128,6 +128,7 @@ const reasons = {
   daily: 'กลุ่มจะเรียนเกิน 10 คาบในวันนี้',
   duration: 'คาบต่อเนื่องเหลือไม่พอสำหรับทั้งบล็อก',
   room: 'ไม่มีห้องที่ใช้ได้ตลอดช่วงนี้',
+  adjacentRoom: 'คาบที่ติดกันของวิชานี้ต้องใช้ห้องเดียวกัน แต่ไม่มีห้องที่ตรงเงื่อนไขตลอดช่วง',
   currentRoom: 'ห้องที่กำลังดูไม่ว่างตลอดช่วงนี้',
   missing: 'ไม่มีช่วงเวลานี้ในไฟล์คาบเรียน',
   unavailable: 'ระบบไม่เสนอช่วงเวลานี้สำหรับบล็อกที่เลือก',
@@ -709,7 +710,7 @@ async function downloadImage() {
         </fieldset>
 
         <div class="timetable-viewport max-w-full overflow-x-auto overscroll-x-contain p-1 sm:p-5">
-          <div ref="wrap" data-theme-ignore class="schedule-grid min-w-[56rem] bg-white p-2 sm:p-3" :class="mode === 'formal' ? 'font-formal text-black' : ''">
+          <div ref="wrap" @dragover="dragging && !$event.target.closest('.move-target') && (hoverTarget = null)" data-theme-ignore class="schedule-grid min-w-[56rem] bg-white p-2 sm:p-3" :class="mode === 'formal' ? 'font-formal text-black' : ''">
             <div class="grid" :class="mode === 'formal' ? 'border-t border-l border-black' : 'gap-1'" :style="{ gridTemplateColumns: `5.5rem repeat(${periods.length}, minmax(0, 1fr))` }">
               <div class="schedule-day schedule-heading flex min-h-10 items-center px-2 text-sm font-bold"
                 :class="mode === 'formal' ? 'border-r border-b border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
@@ -761,16 +762,17 @@ async function downloadImage() {
                 <span v-if="inspected?.key === slot.key" class="blocked-reason">{{ slot.reason }}<strong v-if="hoverLessons.length" class="block" data-no-translate>{{ hoverLessons[0].teacher }} · {{ hoverLessons[0].periods }}</strong></span>
               </div>
               <button v-for="target in (editTool === 'move' ? destinations : [])" :key="target.timeslot_ids[0]" type="button"
-                class="move-target z-[11] border-2 border-dashed border-emerald-700 bg-emerald-100 px-1 text-xs font-bold text-emerald-950"
+                class="move-target z-[15] border-2 border-dashed border-emerald-700 bg-emerald-100 px-1 text-xs font-bold text-emerald-950"
                 :style="{ gridRow: target.day + 2, gridColumn: col(Number(target.periods[0])) }"
                 :disabled="savingMove" @dragover.prevent="inspected = null; hoverTarget = target" @focus="hoverTarget = target" @blur="hoverTarget = null"
-                @dragleave="!$event.currentTarget.contains($event.relatedTarget) && (hoverTarget = null)" @drop.prevent="placeMove(target, $event)" @click="placeMove(target)">
+                @drop.prevent="placeMove(target, $event)" @click="placeMove(target)">
                 <span class="sr-only">{{ DAY_TH[target.day] }} · {{ target.periods.join(', ') }}</span>
                 ย้ายมาที่นี่
                 <span v-if="target.roomChanged" class="block"><span>เปลี่ยนห้องเป็น</span> {{ sch.masters.rooms[target.room] || target.room }}</span>
               </button>
               <div v-for="run in previewRuns" :key="run.start" aria-hidden="true"
-                class="move-target pointer-events-none z-[12] rounded border-[3px] border-emerald-700 bg-emerald-500/20"
+                :class="{ 'pointer-events-none': !dragging }" @dragover.prevent @drop.prevent="placeMove(hoverTarget, $event)"
+                class="move-target z-[14] rounded border-[3px] border-emerald-700 bg-emerald-500/20"
                 :style="{ gridRow: hoverTarget.day + 2, gridColumn: col(run.start) + ' / span ' + (run.end - run.start + 1) }"></div>
             </div>
           </div>

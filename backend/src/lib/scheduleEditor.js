@@ -480,6 +480,7 @@ export function findAvailableSlots({ schedule, tables, blockId, lengthOverride =
   const timeslots = tables.timeslot || []
 
   // Build occupancy maps excluding the block being moved
+  const neighboringRooms = new Map()
   const groupBusy = new Set()
   const teacherBusy = new Set()
   const roomBusy = new Set()
@@ -488,8 +489,15 @@ export function findAvailableSlots({ schedule, tables, blockId, lengthOverride =
 
   for (const ev of events) {
     if (String(ev.block_id) === String(blk.block_id)) continue
+    const sameSeries = ev.teacher_id === blk.teacher_id && ev.subject_id === blk.subject_id &&
+      ev.group_ids?.some(id => blk.group_ids.includes(id))
     for (const tsId of ev.timeslot_ids || []) {
       const ts = tsById.get(String(tsId))
+      if (ts && sameSeries) {
+        const key = `${ts.day}::${Number(ts.period)}`
+        if (!neighboringRooms.has(key)) neighboringRooms.set(key, new Set())
+        neighboringRooms.get(key).add(ev.room_id ?? null)
+      }
       for (const gid of ev.group_ids || []) {
         groupBusy.add(`${gid}::${tsId}`)
         if (ts) {
@@ -587,6 +595,13 @@ export function findAvailableSlots({ schedule, tables, blockId, lengthOverride =
         )
         if (availableRooms.length === 0) { reject('room', { timeslot_ids: tsIds, room_ids: candidateRooms }); continue }
       }
+
+      // The independent validator requires the same room in adjacent lessons of this series.
+      for (const period of [periods[0] - 1, periods.at(-1) + 1]) {
+        const required = neighboringRooms.get(`${day}::${period}`)
+        if (required) availableRooms = availableRooms.filter(room => required.size === 1 && required.has(room))
+      }
+      if (!availableRooms.length) { reject('adjacentRoom'); continue }
 
       options.push({
         day,

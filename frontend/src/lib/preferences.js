@@ -26,6 +26,7 @@ const en = {
   "กลุ่มจะเรียนเกิน 10 คาบในวันนี้": "The group would exceed 10 periods that day.",
   "คาบต่อเนื่องเหลือไม่พอสำหรับทั้งบล็อก": "Too few consecutive periods for this block.",
   "ไม่มีห้องที่ใช้ได้ตลอดช่วงนี้": "No suitable room is available for the whole block.",
+  "คาบที่ติดกันของวิชานี้ต้องใช้ห้องเดียวกัน แต่ไม่มีห้องที่ตรงเงื่อนไขตลอดช่วง": "Consecutive lessons must use the same room, and no matching room is available for the whole block.",
   "ห้องที่กำลังดูไม่ว่างตลอดช่วงนี้": "This room is unavailable for part of the block.",
   "คาบพักกลางวัน": "Lunch break",
   "ตำแหน่งเดิมของบล็อก": "Current position of this block.",
