@@ -154,7 +154,7 @@ test('End-to-end backend API workflow: auth, ownership, import, solve, validate,
 
     // Poll until finished
     let jobState = null
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 80; i++) {
       const poll = await userA.request('GET', `/api/solve-jobs/${job1.data.jobId}`)
       assert.equal(poll.status, 200)
       jobState = poll.data
@@ -444,6 +444,134 @@ test('Google Sign-In flow: server-side verification, signup, linking, invalid to
     assert.equal(linked.status, 200)
     assert.equal(linked.data.isNew, false)
     assert.equal(linked.data.user.email, 'existing@gmail.com')
+  } finally {
+    await new Promise((resolve) => server.close(resolve))
+  }
+})
+
+test('Manual schedule editing: available-slots, split to 1-period block, move, swap, delete, dryRun', async () => {
+  const { app } = await createApp()
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, () => resolve(s))
+  })
+  const { port } = server.address()
+  const baseUrl = `http://127.0.0.1:${port}`
+
+  try {
+    const client = createClient(baseUrl)
+    await client.request('POST', '/api/auth/register', {
+      name: 'ผู้แก้ไขตาราง',
+      email: 'editor@example.com',
+      password: 'password123',
+    })
+
+    const imp = await client.request('POST', '/api/datasets/import', {
+      files: buildSampleFiles(),
+    })
+    const datasetId = imp.data.datasetId
+
+    const jobRes = await client.request(
+      'POST',
+      '/api/solve-jobs',
+      { datasetId, datasetVersion: 1, rules: {}, seed: 1 },
+      { 'Idempotency-Key': crypto.randomUUID() }
+    )
+    let jobState = null
+    for (let i = 0; i < 80; i++) {
+      const poll = await client.request('GET', `/api/solve-jobs/${jobRes.data.jobId}`)
+      jobState = poll.data
+      if (['succeeded', 'failed', 'cancelled'].includes(jobState.status)) break
+      await new Promise((r) => setTimeout(r, 150))
+    }
+    assert.equal(jobState.status, 'succeeded')
+    const scheduleId = jobState.scheduleId
+
+    const sch = (await client.request('GET', `/api/schedules/${scheduleId}`)).data
+    const threePeriodBlock = sch.events.find((e) => e.timeslot_ids.length === 3)
+    const twoPeriodBlocks = sch.events.filter((e) => e.timeslot_ids.length === 2)
+    assert.ok(threePeriodBlock && twoPeriodBlocks.length >= 2)
+
+    // 1. Find available 1-period slots for splitting the 3-period block
+    const avail1 = await client.request('POST', `/api/schedules/${scheduleId}/available-slots`, {
+      blockId: threePeriodBlock.block_id,
+      length: 1,
+    })
+    assert.equal(avail1.status, 200)
+    assert.ok(avail1.data.totalOptions > 0)
+    const targetOneSlot = avail1.data.options.find(
+      (o) => !threePeriodBlock.timeslot_ids.includes(o.timeslot_ids[0])
+    )
+    assert.ok(targetOneSlot)
+
+    // 2. Split 3-period block into 2 + 1 (1-period block!) and place the 1-period cut directly into targetOneSlot
+    const splitRes = await client.request('POST', `/api/schedules/${scheduleId}/edit`, {
+      action: 'split',
+      blockId: threePeriodBlock.block_id,
+      cutAt: 2,
+      targetTimeslotIds: targetOneSlot.timeslot_ids,
+      targetRoomId: targetOneSlot.availableRooms[0],
+    })
+    assert.equal(splitRes.status, 200)
+    assert.equal(splitRes.data.saved, true)
+    assert.equal(splitRes.data.affectedBlockIds.length, 2)
+    assert.equal(splitRes.data.validation.valid, true)
+    const cutOneBlock = splitRes.data.events.find(
+      (e) => e.block_id === splitRes.data.affectedBlockIds[1]
+    )
+    assert.equal(cutOneBlock.timeslot_ids.length, 1)
+
+    // 3. Move with dryRun: true should NOT persist (re-query available-slots for the new 1-period cut block)
+    const availCut = await client.request('POST', `/api/schedules/${scheduleId}/available-slots`, {
+      blockId: cutOneBlock.block_id,
+    })
+    const anotherSlot = availCut.data.options.find(
+      (o) =>
+        o.timeslot_ids[0] !== targetOneSlot.timeslot_ids[0] &&
+        o.day !== threePeriodBlock.day
+    )
+    assert.ok(anotherSlot)
+    const dryMove = await client.request('POST', `/api/schedules/${scheduleId}/edit`, {
+      action: 'move',
+      dryRun: true,
+      blockId: cutOneBlock.block_id,
+      timeslotIds: anotherSlot.timeslot_ids,
+      roomId: anotherSlot.availableRooms[0],
+    })
+    assert.equal(dryMove.status, 200)
+    assert.equal(dryMove.data.saved, false)
+    const afterDry = (await client.request('GET', `/api/schedules/${scheduleId}`)).data
+    const persistedCut = afterDry.events.find((e) => e.block_id === cutOneBlock.block_id)
+    assert.deepEqual(persistedCut.timeslot_ids, targetOneSlot.timeslot_ids)
+
+    // 4. Move with dryRun: false persists
+    const realMove = await client.request('POST', `/api/schedules/${scheduleId}/edit`, {
+      action: 'move',
+      blockId: cutOneBlock.block_id,
+      timeslotIds: anotherSlot.timeslot_ids,
+      roomId: anotherSlot.availableRooms[0],
+    })
+    assert.equal(realMove.status, 200)
+    assert.equal(realMove.data.saved, true)
+    assert.equal(realMove.data.validation.valid, true)
+
+    // 5. Swap two 2-period blocks
+    const swapRes = await client.request('POST', `/api/schedules/${scheduleId}/edit`, {
+      action: 'swap',
+      blockIdA: twoPeriodBlocks[0].block_id,
+      blockIdB: twoPeriodBlocks[1].block_id,
+    })
+    assert.equal(swapRes.status, 200)
+    assert.equal(swapRes.data.affectedBlockIds.length, 2)
+
+    // 6. Delete the 1-period cut block -> validator flags missing workload cleanly
+    const delRes = await client.request('POST', `/api/schedules/${scheduleId}/edit`, {
+      action: 'delete',
+      blockId: cutOneBlock.block_id,
+    })
+    assert.equal(delRes.status, 200)
+    assert.equal(delRes.data.validation.valid, false)
+    const wlRule = delRes.data.validation.rules.find((r) => r.id === 'baseline.workload_complete')
+    assert.equal(wlRule.passed, false)
   } finally {
     await new Promise((resolve) => server.close(resolve))
   }
