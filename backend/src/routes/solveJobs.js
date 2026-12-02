@@ -155,6 +155,7 @@ export function createSolveJobsRouter(store) {
               saved: false,
               seed: job.seed,
               rules: normalizedRules,
+              advisorMap: ds.decisions?.advisorMap || {},
               solverStatus: solverResult.status,
               elapsedMs: solverResult.elapsedMs,
               rows: solverResult.rows || [],

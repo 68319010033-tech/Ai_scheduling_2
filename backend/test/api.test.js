@@ -53,7 +53,7 @@ function createClient(baseUrl) {
 }
 
 test('End-to-end backend API workflow: auth, ownership, import, solve, validate, CSV export', async () => {
-  const { app } = await createApp()
+  const { app, store } = await createApp()
   const server = await new Promise((resolve) => {
     const s = app.listen(0, () => resolve(s))
   })
@@ -163,6 +163,30 @@ test('End-to-end backend API workflow: auth, ownership, import, solve, validate,
     }
     assert.equal(jobState.status, 'succeeded', JSON.stringify(jobState))
     assert.ok(jobState.scheduleId)
+
+    // Reassign advisors for the next solve; existing timetables retain their own.
+    const schedulePath = `/api/schedules/${jobState.scheduleId}`
+    const original = await store.getSchedule(jobState.scheduleId)
+    assert.deepEqual(original.advisorMap, { G1: 'T01', G2: 'T02' })
+    const changed = await userA.request('PUT', `/api/datasets/${datasetId}/decisions`, {
+      datasetVersion: 2, advisorMap: { G1: 'T02', G2: 'T01' },
+    })
+    assert.equal(changed.status, 200)
+    const course = original.events.find(e => e.kind !== 'homeroom')
+    const move = { action: 'move', blockId: course.block_id, timeslotIds: course.timeslot_ids }
+    const preview = await userA.request('POST', schedulePath + '/edit', { ...move, dryRun: true })
+    assert.equal(preview.data.validation.valid, true)
+
+    // Simulate a schedule generated before snapshots were stored.
+    delete original.advisorMap
+    await store.saveSchedule(original)
+    const savedMove = await userA.request('POST', schedulePath + '/edit', move)
+    assert.equal(savedMove.data.validation.valid, true)
+    const homeroom = original.events.find(e => e.kind === 'homeroom' && e.group_ids.includes('G1'))
+    const wrongTeacher = await userA.request('POST', schedulePath + '/edit', {
+      action: 'move', blockId: homeroom.block_id, teacherId: 'T02', dryRun: true,
+    })
+    assert.equal(wrongTeacher.data.validation.rules.find(r => r.id === 'class.homeroom').passed, false)
 
     // 6. Validate, save, and export schedule
     const val = await userA.request('POST', `/api/schedules/${jobState.scheduleId}/validate`)

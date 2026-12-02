@@ -18,6 +18,28 @@ function assertOwnership(schedule, userId) {
   }
 }
 
+function scheduleAdvisors(schedule, dataset) {
+  if (schedule.advisorMap) return schedule.advisorMap
+  const current = dataset.decisions?.advisorMap || {}
+  if (schedule.datasetVersion === dataset.version) return current
+
+  // Older schedules lack a snapshot. Recover only unambiguous assignments
+  // from the saved homeroom rows, before applying the requested edit.
+  const teachersByGroup = new Map()
+  for (const row of schedule.rows || []) {
+    if (row.kind !== 'homeroom' && row.subject_id !== 'HOMEROOM') continue
+    if (!row.teacher_id) continue
+    const group = String(row.group_id)
+    if (!teachersByGroup.has(group)) teachersByGroup.set(group, new Set())
+    teachersByGroup.get(group).add(String(row.teacher_id))
+  }
+  const advisors = { ...current }
+  for (const [group, teachers] of teachersByGroup) {
+    if (teachers.size === 1) advisors[group] = [...teachers][0]
+  }
+  return advisors
+}
+
 export function createSchedulesRouter(store) {
   const router = Router()
   router.use(requireAuth(store))
@@ -72,13 +94,15 @@ export function createSchedulesRouter(store) {
         throw new AppError(404, 'DATASET_NOT_FOUND', 'ไม่พบชุดข้อมูลต้นทางสำหรับตรวจสอบตารางสอน')
       }
 
+      const advisorMap = scheduleAdvisors(schedule, ds)
       const validation = validateSchedule({
         tables: ds.tables,
         rows: schedule.rows,
-        decisions: ds.decisions || {},
+        decisions: { ...ds.decisions, advisorMap },
         rules: schedule.rules,
       })
 
+      schedule.advisorMap = advisorMap
       schedule.validation = validation
       schedule.updatedAt = new Date().toISOString()
       await store.saveSchedule(schedule)
@@ -137,14 +161,16 @@ export function createSchedulesRouter(store) {
         payload,
       })
 
+      const advisorMap = scheduleAdvisors(schedule, ds)
       const validation = validateSchedule({
         tables: ds.tables,
         rows: edited.rows,
-        decisions: ds.decisions || {},
+        decisions: { ...ds.decisions, advisorMap },
         rules: schedule.rules,
       })
 
       if (!dryRun) {
+        schedule.advisorMap = advisorMap
         schedule.events = edited.events
         schedule.rows = edited.rows
         schedule.latePeriodNotices = edited.latePeriodNotices
