@@ -193,24 +193,64 @@ function slotsFor(blockId) {
   promise.catch(() => { if (slotRequest?.promise === promise) slotRequest = null })
   return promise
 }
+let gesture
 let dragCard
+let suppressClick = false
 function clearDragCard() {
+  gesture = null
+  dragging.value = false
   dragCard?.remove()
   dragCard = null
-  window.removeEventListener('pointerup', clearDragCard)
+  hoverTarget.value = null
+  window.removeEventListener('pointerup', releaseLesson)
   window.removeEventListener('pointercancel', clearDragCard)
   window.removeEventListener('blur', clearDragCard)
   window.removeEventListener('pointermove', followPointer)
 }
+function targetAt(event) {
+  const hit = document.elementFromPoint(event.clientX, event.clientY)
+  if (!wrap.value?.contains(hit)) return null
+  const start = hit.closest('[data-move-start]')
+  if (start) return destinations.value.find(item => String(item.timeslot_ids[0]) === start.dataset.moveStart)
+  if (hit.closest('[data-move-preview]')) return hoverTarget.value
+  const blocked = hit.closest('[data-blocked-slot]')
+  inspected.value = blockedSlots.value.find(slot => slot.key === blocked?.dataset.blockedSlot)
+  return null
+}
 function followPointer(event) {
-  if (dragCard) {
-    dragCard.style.left = `${event.clientX - 14}px`
-    dragCard.style.top = `${event.clientY - 14}px`
+  if (gesture?.id !== event.pointerId) return
+  if (!dragging.value) {
+    if (Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 6) return
+    editing.value = true
+    editTool.value = 'move'
+    dragging.value = true
+    selectMove(gesture.block)
+    document.body.append(dragCard)
   }
+  dragCard.style.left = `${event.clientX - 14}px`
+  dragCard.style.top = `${event.clientY - 14}px`
+  inspected.value = null
+  hoverTarget.value = targetAt(event)
+}
+function releaseLesson(event) {
+  if (gesture?.id !== event.pointerId) return
+  const target = dragging.value && targetAt(event)
+  suppressClick = dragging.value
+  clearDragCard()
+  if (target) placeMove(target)
+}
+function lessonClick(block) {
+  if (suppressClick) return
+  if (editing.value) selectMove(block)
+  else open(block)
 }
 function holdLesson(block, event) {
-  if (!editing.value || !block.blockId || savingMove.value || event.pointerType !== 'mouse' || event.button !== 0) return
+  suppressClick = false
+  if (isMock || !block.blockId || savingMove.value || !event.isPrimary || event.button !== 0 ||
+      (event.pointerType !== 'mouse' && !editing.value)) return
   clearDragCard()
+  gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, block }
+  event.currentTarget.setPointerCapture(event.pointerId)
   slotsFor(block.blockId)
   const source = event.currentTarget
   const style = getComputedStyle(source)
@@ -221,10 +261,8 @@ function holdLesson(block, event) {
   dragCard.style.backgroundColor = style.backgroundColor
   dragCard.style.color = style.color
   dragCard.style.borderColor = style.borderColor
-  document.body.append(dragCard)
-  followPointer(event)
   window.addEventListener('pointermove', followPointer)
-  window.addEventListener('pointerup', clearDragCard)
+  window.addEventListener('pointerup', releaseLesson)
   window.addEventListener('pointercancel', clearDragCard)
   window.addEventListener('blur', clearDragCard)
 }
@@ -249,18 +287,8 @@ function toggleEditing() {
 watch([scheduleId, kind, entityId, selectedRules], resetMove)
 onBeforeUnmount(() => { resetMove(); clearDragCard() })
 
-async function selectMove(block, drag) {
+async function selectMove(block) {
   if (!editing.value || savingMove.value || !block.blockId || sch.scheduleId !== scheduleId.value) return
-  if (drag) {
-    editTool.value = 'move'
-    if (dragCard) {
-      drag.dataTransfer.setDragImage(dragCard, 14, 14)
-      requestAnimationFrame(clearDragCard)
-    }
-    dragging.value = true
-    drag.dataTransfer.effectAllowed = 'move'
-    drag.dataTransfer.setData('text/plain', block.blockId)
-  }
   if (movingBlock.value === block.blockId && destinations.value.length) return
   resetMove()
   const version = selectionVersion
@@ -301,9 +329,8 @@ async function selectMove(block, drag) {
   }
 }
 
-async function placeMove(target, drag) {
+async function placeMove(target) {
   if (savingMove.value || !destinations.value.includes(target) || !movingBlock.value) return
-  if (drag && drag.dataTransfer.getData('text/plain') !== String(movingBlock.value)) return
   await saveEdit({ action: 'move', blockId: movingBlock.value, timeslotIds: target.timeslot_ids, roomId: target.room })
 }
 
@@ -710,7 +737,7 @@ async function downloadImage() {
         </fieldset>
 
         <div class="timetable-viewport max-w-full overflow-x-auto overscroll-x-contain p-1 sm:p-5">
-          <div ref="wrap" @dragover="dragging && !$event.target.closest('.move-target') && (hoverTarget = null)" data-theme-ignore class="schedule-grid min-w-[56rem] bg-white p-2 sm:p-3" :class="mode === 'formal' ? 'font-formal text-black' : ''">
+          <div ref="wrap" data-theme-ignore class="schedule-grid min-w-[56rem] bg-white p-2 sm:p-3" :class="mode === 'formal' ? 'font-formal text-black' : ''">
             <div class="grid" :class="mode === 'formal' ? 'border-t border-l border-black' : 'gap-1'" :style="{ gridTemplateColumns: `5.5rem repeat(${periods.length}, minmax(0, 1fr))` }">
               <div class="schedule-day schedule-heading flex min-h-10 items-center px-2 text-sm font-bold"
                 :class="mode === 'formal' ? 'border-r border-b border-black' : 'rounded-lg bg-slate-100 text-slate-700'"
@@ -742,10 +769,9 @@ async function downloadImage() {
 
               <button v-for="(b, i) in blocks" :key="i" type="button"
                 class="z-10 flex min-h-20 min-w-0 flex-col items-center justify-center gap-1 px-1.5 py-1.5 text-center text-xs leading-tight transition hover:brightness-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-700"
-                :class="[{ 'cursor-grab': editing && b.blockId, 'ring-2 ring-primary-700': editing && movingBlock === b.blockId }, mode === 'formal' ? 'schedule-formal-lesson border-r border-b border-black bg-white' : 'schedule-lesson rounded-lg border-2 shadow-sm']"
+                :class="[{ 'cursor-grab select-none': !isMock && b.blockId, 'touch-none': editing && b.blockId, 'ring-2 ring-primary-700': editing && movingBlock === b.blockId }, mode === 'formal' ? 'schedule-formal-lesson border-r border-b border-black bg-white' : 'schedule-lesson rounded-lg border-2 shadow-sm']"
                 :style="blockStyle(b)" :aria-label="`${[b.subjectId, subjectName(b.subjectId)].filter(Boolean).join(' ')}, ${DAY_TH[b.day]}, ${hhmm(b.start)} ถึง ${hhmm(b.end)}`"
-                :draggable="editing && !!b.blockId && !savingMove"
-                @pointerdown="holdLesson(b, $event)" @dragend="dragging = false; clearDragCard(); if (!savingMove) hoverTarget = null" @dragstart="selectMove(b, $event)" @click="editing ? selectMove(b) : open(b)">
+                @pointerdown="holdLesson(b, $event)" @click="lessonClick(b)" @keydown="suppressClick = false">
                 <span class="font-bold [overflow-wrap:anywhere]">{{ b.subjectId }}</span>
                 <span v-if="subjectName(b.subjectId)" :data-no-translate="b.subjectId === 'HOMEROOM' ? null : ''" :class="{ 'line-clamp-2': b.span === 1 }" class="schedule-subject-name font-medium [overflow-wrap:anywhere]">{{ subjectName(b.subjectId) }}</span>
                 <span v-for="(line, li) in lines(b).filter(Boolean)" :key="li" :data-no-translate="line.startsWith('ร่วมกับ ') ? null : ''"
@@ -754,7 +780,7 @@ async function downloadImage() {
               <div v-for="slot in (editTool === 'move' ? blockedSlots : [])" :key="slot.key" class="move-target blocked-slot"
                 :class="{ 'blocked-drag': dragging, 'blocked-detail': inspected?.key === slot.key }"
                 :style="{ gridRow: slot.day + 2, gridColumn: col(slot.period) }"
-                @dragenter.prevent="inspectSlot(slot)" @dragover.prevent="inspectSlot(slot)" @drop.prevent="inspectSlot(slot)">
+                :data-blocked-slot="slot.key">
                 <button type="button" class="blocked-mark" @focus="inspectSlot(slot)" @mouseenter="inspectSlot(slot)" @click="showConflict(slot)"
                   @mouseleave="inspected = null" @blur="inspected = null" :aria-label="[DAY_TH[slot.day], slot.period, slot.reason].join(' · ')">
                   <span aria-hidden="true">⊘</span>
@@ -764,14 +790,14 @@ async function downloadImage() {
               <button v-for="target in (editTool === 'move' ? destinations : [])" :key="target.timeslot_ids[0]" type="button"
                 class="move-target z-[15] border-2 border-dashed border-emerald-700 bg-emerald-100 px-1 text-xs font-bold text-emerald-950"
                 :style="{ gridRow: target.day + 2, gridColumn: col(Number(target.periods[0])) }"
-                :disabled="savingMove" @dragover.prevent="inspected = null; hoverTarget = target" @focus="hoverTarget = target" @blur="hoverTarget = null"
-                @drop.prevent="placeMove(target, $event)" @click="placeMove(target)">
+                :disabled="savingMove" :data-move-start="target.timeslot_ids[0]" @focus="hoverTarget = target" @blur="hoverTarget = null"
+                @click="placeMove(target)">
                 <span class="sr-only">{{ DAY_TH[target.day] }} · {{ target.periods.join(', ') }}</span>
                 ย้ายมาที่นี่
                 <span v-if="target.roomChanged" class="block"><span>เปลี่ยนห้องเป็น</span> {{ sch.masters.rooms[target.room] || target.room }}</span>
               </button>
               <div v-for="run in previewRuns" :key="run.start" aria-hidden="true"
-                :class="{ 'pointer-events-none': !dragging }" @dragover.prevent @drop.prevent="placeMove(hoverTarget, $event)"
+                :class="{ 'pointer-events-none': !dragging }" data-move-preview
                 class="move-target z-[14] rounded border-[3px] border-emerald-700 bg-emerald-500/20"
                 :style="{ gridRow: hoverTarget.day + 2, gridColumn: col(run.start) + ' / span ' + (run.end - run.start + 1) }"></div>
             </div>
