@@ -5,6 +5,8 @@ import { isMock } from '../lib/api'
 import { useAuthStore } from '../stores/auth'
 import { useDatasetStore } from '../stores/dataset'
 
+const authPage = () => import('../views/LoginView.vue')
+
 const router = createRouter({
     history: createWebHistory(),
     scrollBehavior(to, from, savedPosition) {
@@ -13,7 +15,9 @@ const router = createRouter({
         if (to.path !== from.path) return { top: 0 }
     },
     routes: [
-        { path: '/login', name: 'login', component: () => import('../views/LoginView.vue'), alias: ['/register', '/forgot-password'], meta: { public: true, title: 'เข้าสู่ระบบ' } },
+        { path: '/login', name: 'login', component: authPage, meta: { public: true, title: 'เข้าสู่ระบบ' } },
+        { path: '/register', name: 'register', component: authPage, meta: { public: true, title: 'สมัครสมาชิก' } },
+        { path: '/forgot-password', name: 'forgot-password', component: authPage, meta: { public: true, title: 'ลืมรหัสผ่าน' } },
         { path: '/reset-password', name: 'reset-password', component: () => import('../views/ResetPasswordView.vue'), meta: { public: true, title: 'ตั้งรหัสผ่านใหม่' } },
         {
             path: '/',
