@@ -1,6 +1,7 @@
 <script setup>
 import { locale } from '../lib/preferences'
-import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
   Download,
   CircleAlert,
@@ -17,17 +18,25 @@ import {
   X,
 } from '@lucide/vue'
 import { toPng } from 'html-to-image'
-import { isMock, listSchedules, saveSchedule } from '../lib/api'
+import { editSchedule, getAvailableSlots, isMock, listSchedules, saveSchedule } from '../lib/api'
 import SavedList from '../components/SavedList.vue'
 import SaveName from '../components/SaveName.vue'
-import { DAY_TH, LUNCH, buildBlocks, cellsFor, isMeetingTeacher, matchesTimetableRule, periodTimes, subjectColors, TIMETABLE_PERIODS } from '../lib/timetable'
+import { DAY_TH, LUNCH, dayIndex, buildBlocks, cellsFor, isMeetingTeacher, matchesTimetableRule, periodTimes, subjectColors, TIMETABLE_PERIODS } from '../lib/timetable'
 import { RULES, useJobStore } from '../stores/job'
 import { useScheduleStore } from '../stores/schedule'
 
 const sch = useScheduleStore()
 const job = useJobStore()
+const route = useRoute()
+const router = useRouter()
+if (typeof route.query.scheduleId === 'string' && route.query.scheduleId) job.open(route.query.scheduleId)
 const scheduleId = computed(() => job.scheduleId || (isMock ? 'mock-schedule' : ''))
-watch(scheduleId, (id) => sch.load(id), { immediate: true })
+watch(scheduleId, (id) => {
+  sch.load(id)
+  if (id && !isMock && route.query.scheduleId !== id) {
+    router.replace({ query: { ...route.query, scheduleId: id } })
+  }
+}, { immediate: true })
 
 const refreshKey = ref(0)
 const loadSaved = async () => (await listSchedules()).schedules
@@ -99,6 +108,84 @@ const viewCells = computed(() => {
 })
 const periods = TIMETABLE_PERIODS
 const blocks = computed(() => buildBlocks(viewCells.value))
+const editing = ref(false)
+const movingBlock = ref(null)
+const destinations = ref([])
+const moveMessage = ref('')
+const savingMove = ref(false)
+let selectionVersion = 0
+function resetMove() {
+  selectionVersion++
+  destinations.value = []
+  movingBlock.value = null
+  moveMessage.value = ''
+}
+function toggleEditing() {
+  resetMove()
+  editing.value = !editing.value
+}
+watch([scheduleId, kind, entityId, selectedRules], resetMove)
+onBeforeUnmount(resetMove)
+
+async function selectMove(block, drag) {
+  if (!editing.value || savingMove.value || !block.blockId || sch.scheduleId !== scheduleId.value) return
+  if (drag) {
+    drag.dataTransfer.effectAllowed = 'move'
+    drag.dataTransfer.setData('text/plain', block.blockId)
+  }
+  if (movingBlock.value === block.blockId && destinations.value.length) return
+  resetMove()
+  const version = selectionVersion
+  movingBlock.value = block.blockId
+  moveMessage.value = 'กำลังค้นหาช่องว่าง…'
+  try {
+    const { options } = await getAvailableSlots(scheduleId.value, block.blockId)
+    if (version !== selectionVersion) return
+    const event = sch.events.find(item => item.block_id === block.blockId)
+    destinations.value = options.flatMap(option => {
+      if (!option.timeslot_ids?.length || !option.availableRooms?.length) return []
+      if (event?.timeslot_ids?.every((slot, i) => String(slot) === String(option.timeslot_ids[i]))) return []
+      const keepRoom = option.availableRooms.includes(block.roomId)
+      if (kind.value === 'room' && !keepRoom) return []
+      const room = keepRoom ? block.roomId : option.availableRooms[0]
+      const day = dayIndex(sch.masters.timeslots[option.timeslot_ids[0]]?.day ?? option.day)
+      if (day < 0) return []
+      return [{ ...option, day, room, roomChanged: !keepRoom }]
+    })
+    moveMessage.value = destinations.value.length ? 'วางหรือแตะช่องสีเขียวเพื่อย้ายทั้งบล็อก' : 'ไม่พบช่วงเวลาว่างสำหรับคาบนี้'
+  } catch (error) {
+    if (version === selectionVersion) moveMessage.value = error.message
+  }
+}
+
+async function placeMove(target, drag) {
+  if (savingMove.value || !destinations.value.includes(target) || !movingBlock.value) return
+  if (drag && drag.dataTransfer.getData('text/plain') !== String(movingBlock.value)) return
+  const id = scheduleId.value
+  const version = selectionVersion
+  const payload = { action: 'move', blockId: movingBlock.value, timeslotIds: target.timeslot_ids, roomId: target.room }
+  savingMove.value = true
+  moveMessage.value = 'กำลังตรวจสอบและบันทึก…'
+  try {
+    const preview = await editSchedule(id, { ...payload, dryRun: true })
+    if (version !== selectionVersion) return
+    if (!preview.validation?.valid) {
+      moveMessage.value = preview.validation?.rules?.find(rule => !rule.passed)?.examples?.[0] || 'ย้ายไม่ได้เนื่องจากขัดกับเงื่อนไขการจัดตาราง'
+      return
+    }
+    const result = await editSchedule(id, payload)
+    sch.applyEdit(result)
+    if (version === selectionVersion) {
+      resetMove()
+      moveMessage.value = 'บันทึกตำแหน่งใหม่แล้ว'
+    }
+  } catch (error) {
+    if (version === selectionVersion) moveMessage.value = error.message
+  } finally {
+    savingMove.value = false
+  }
+}
+
 const times = computed(() => (sch.masters ? periodTimes(sch.masters) : {}))
 const colors = computed(() => subjectColors(sch.rows))
 const badge = computed(() => {
@@ -202,6 +289,8 @@ async function downloadImage() {
   exporting.value = true
   imageError.value = ''
   const capture = wrap.value.cloneNode(true)
+  capture.querySelectorAll('.move-target').forEach(node => node.remove())
+  capture.querySelectorAll('.ring-2').forEach(node => node.classList.remove('ring-2'))
   capture.classList.add('schedule-image-capture')
   capture.setAttribute('aria-hidden', 'true')
   capture.inert = true
@@ -231,7 +320,7 @@ async function downloadImage() {
 </script>
 
 <template>
-  <main class="workflow-page workflow-page-wide space-y-5">
+  <main class="min-w-0 max-w-full workflow-page workflow-page-wide space-y-5">
     <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">ตารางสอน</h1>
@@ -399,6 +488,13 @@ async function downloadImage() {
           </span>
         </div>
 
+        <div v-if="!isMock && !sch.loading && sch.events.some(item => item.block_id)" class="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
+          <button type="button" class="workflow-secondary" :disabled="savingMove" :aria-pressed="editing" @click="toggleEditing">
+            {{ editing ? 'จบการย้ายคาบ' : 'ย้ายคาบเรียน' }}
+          </button>
+          <p v-if="editing" role="status" class="text-sm text-slate-700">{{ moveMessage || 'ลากหรือแตะคาบที่ต้องการย้าย' }}</p>
+        </div>
+
         <fieldset v-if="availableRules.length && !sch.loading" class="min-w-0 border-b border-slate-200 px-4 py-3 sm:px-5">
           <legend class="sr-only">กรองตารางตามเงื่อนไข</legend>
           <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -415,7 +511,7 @@ async function downloadImage() {
           <p v-if="showMeetingHint" class="mt-2 text-sm text-slate-600">ดูช่วงประชุมหัวหน้าได้ในมุมมองครูผู้สอน โดยเลือกครูที่เป็นหัวหน้า</p>
         </fieldset>
 
-        <div class="timetable-viewport overflow-x-auto overscroll-x-contain p-1 sm:p-5">
+        <div class="timetable-viewport max-w-full overflow-x-auto overscroll-x-contain p-1 sm:p-5">
           <div ref="wrap" data-theme-ignore class="schedule-grid min-w-[56rem] bg-white p-2 sm:p-3" :class="mode === 'formal' ? 'font-formal text-black' : ''">
             <div class="grid" :class="mode === 'formal' ? 'border-t border-l border-black' : 'gap-1'" :style="{ gridTemplateColumns: `5.5rem repeat(${periods.length}, minmax(0, 1fr))` }">
               <div class="schedule-day schedule-heading flex min-h-10 items-center px-2 text-sm font-bold"
@@ -448,13 +544,22 @@ async function downloadImage() {
 
               <button v-for="(b, i) in blocks" :key="i" type="button"
                 class="z-10 flex min-h-20 min-w-0 flex-col items-center justify-center gap-1 px-1.5 py-1.5 text-center text-xs leading-tight transition hover:brightness-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-700"
-                :class="mode === 'formal' ? 'schedule-formal-lesson border-r border-b border-black bg-white' : 'schedule-lesson rounded-lg border-2 shadow-sm'"
+                :class="[{ 'cursor-grab': editing && b.blockId, 'ring-2 ring-primary-700': editing && movingBlock === b.blockId }, mode === 'formal' ? 'schedule-formal-lesson border-r border-b border-black bg-white' : 'schedule-lesson rounded-lg border-2 shadow-sm']"
                 :style="blockStyle(b)" :aria-label="`${[b.subjectId, subjectName(b.subjectId)].filter(Boolean).join(' ')}, ${DAY_TH[b.day]}, ${hhmm(b.start)} ถึง ${hhmm(b.end)}`"
-                @click="open(b)">
+                :draggable="editing && !!b.blockId && !savingMove"
+                @dragstart="selectMove(b, $event)" @click="editing ? selectMove(b) : open(b)">
                 <span class="font-bold [overflow-wrap:anywhere]">{{ b.subjectId }}</span>
-                <span v-if="subjectName(b.subjectId)" :data-no-translate="b.subjectId === 'HOMEROOM' ? null : ''" class="schedule-subject-name font-medium [overflow-wrap:anywhere]">{{ subjectName(b.subjectId) }}</span>
+                <span v-if="subjectName(b.subjectId)" :data-no-translate="b.subjectId === 'HOMEROOM' ? null : ''" :class="{ 'line-clamp-2': b.span === 1 }" class="schedule-subject-name font-medium [overflow-wrap:anywhere]">{{ subjectName(b.subjectId) }}</span>
                 <span v-for="(line, li) in lines(b).filter(Boolean)" :key="li" :data-no-translate="line.startsWith('ร่วมกับ ') ? null : ''"
                   class="opacity-80 [overflow-wrap:anywhere]">{{ line }}</span>
+              </button>
+              <button v-for="target in destinations" :key="target.timeslot_ids[0]" type="button"
+                class="move-target z-[11] border-2 border-dashed border-emerald-700 bg-emerald-100 px-1 text-xs font-bold text-emerald-950"
+                :style="{ gridRow: target.day + 2, gridColumn: col(Number(target.periods[0])) }"
+                :disabled="savingMove" @dragover.prevent @drop.prevent="placeMove(target, $event)" @click="placeMove(target)">
+                <span class="sr-only">{{ DAY_TH[target.day] }} · {{ target.periods.join(', ') }}</span>
+                ย้ายมาที่นี่
+                <span v-if="target.roomChanged" class="block"><span>เปลี่ยนห้องเป็น</span> {{ sch.masters.rooms[target.room] || target.room }}</span>
               </button>
             </div>
           </div>

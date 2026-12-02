@@ -25,12 +25,17 @@ export function mastersFromTables(t) {
 }
 
 // รวมแถว output (1 แถว = 1 กลุ่ม 1 คาบ) ที่เหมือนกันทุกอย่างเป็น 1 ช่อง ถือเป็นคลาสเรียนร่วม ไม่ใช่ชนกัน
-export function buildCells(rows, masters) {
+export function buildCells(rows, masters, events = []) {
+  const eventBlocks = new Map()
+  for (const event of events) {
+    for (const slot of event.timeslot_ids ?? []) eventBlocks.set(JSON.stringify([event.event_id, String(slot)]), event.block_id)
+  }
   const map = new Map()
   for (const r of rows) {
     const ts = masters.timeslots[r.timeslot_id]
     if (!ts) continue
-    const key = [r.timeslot_id, r.subject_id, r.teacher_id, r.room_id].join('|')
+    const blockId = r.block_id ?? eventBlocks.get(JSON.stringify([r.event_id, String(r.timeslot_id)]))
+    const key = [blockId, r.timeslot_id, r.subject_id, r.teacher_id, r.room_id].join('|')
     let c = map.get(key)
     if (!c) {
       c = {
@@ -39,6 +44,7 @@ export function buildCells(rows, masters) {
         start: ts.start,
         end: ts.end,
         subjectId: r.subject_id,
+        blockId,
         eventKind: r.kind,
         teacherId: r.teacher_id,
         roomId: r.room_id || null,
@@ -91,6 +97,7 @@ export function buildBlocks(cells) {
   for (const c of sorted) {
     const same =
       prev &&
+      prev.blockId === c.blockId &&
       prev.day === c.day &&
       prev.endPeriod + 1 === c.period &&
       prev.subjectId === c.subjectId &&
@@ -103,7 +110,7 @@ export function buildBlocks(cells) {
       prev.span++
     } else {
       prev = {
-        day: c.day, startPeriod: c.period, endPeriod: c.period, start: c.start, end: c.end, span: 1,
+        blockId: c.blockId, day: c.day, startPeriod: c.period, endPeriod: c.period, start: c.start, end: c.end, span: 1,
         subjectId: c.subjectId, teacherId: c.teacherId, roomId: c.roomId, groupIds: c.groupIds,
       }
       blocks.push(prev)

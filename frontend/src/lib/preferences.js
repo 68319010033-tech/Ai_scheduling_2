@@ -18,6 +18,17 @@ const supportedLocale = (value) => ['th', 'en', 'zh-CN'].includes(value) ? value
 export const locale = ref(supportedLocale(readStorage(STORAGE_LOCALE, 'th')))
 
 const en = {
+  "จบการย้ายคาบ": "Finish moving lessons",
+  "ย้ายคาบเรียน": "Move lessons",
+  "ลากหรือแตะคาบที่ต้องการย้าย": "Drag or select the lesson you want to move.",
+  "กำลังค้นหาช่องว่าง…": "Finding available slots…",
+  "วางหรือแตะช่องสีเขียวเพื่อย้ายทั้งบล็อก": "Drop on or select a green starting slot to move the entire lesson block.",
+  "ไม่พบช่วงเวลาว่างสำหรับคาบนี้": "No other available time for this lesson.",
+  "กำลังตรวจสอบและบันทึก…": "Checking and saving…",
+  "ย้ายไม่ได้เนื่องจากขัดกับเงื่อนไขการจัดตาราง": "This move would violate a scheduling rule.",
+  "บันทึกตำแหน่งใหม่แล้ว": "New time saved.",
+  "ย้ายมาที่นี่": "Move here",
+  "เปลี่ยนห้องเป็น": "Change room to",
   'กรุณากรอกชื่ออย่างน้อย 2 ตัวอักษร': 'Enter a name with at least 2 characters.',
   'กรุณากรอกอีเมลให้ถูกต้อง': 'Enter a valid email address.',
   'กรุณากรอกรหัสผ่าน': 'Enter your password.',

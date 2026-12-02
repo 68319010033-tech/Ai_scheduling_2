@@ -64,6 +64,10 @@ export const getSchedule = (id) => (isMock ? mock.getSchedule(id) : request('GET
 const real = (method, path, body) =>
   isMock ? Promise.reject(new Error('โหมดจำลองยังไม่รองรับการบันทึก')) : request(method, path, body)
 
+export const getAvailableSlots = (id, blockId) =>
+  real('POST', `/schedules/${encodeURIComponent(id)}/available-slots`, { blockId })
+export const editSchedule = (id, body) => real('POST', `/schedules/${encodeURIComponent(id)}/edit`, body)
+
 export const saveDecisions = (id, body) => real('PUT', `/datasets/${id}/decisions`, body)
 export const applySuggestions = (id, body) => real('POST', `/datasets/${id}/suggestions/apply`, body)
 

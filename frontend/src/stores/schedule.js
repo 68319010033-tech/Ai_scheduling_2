@@ -5,6 +5,8 @@ import { buildCells, mastersFromTables } from '../lib/timetable'
 
 export const useScheduleStore = defineStore('schedule', () => {
   const scheduleId = ref('')
+  const events = ref([])
+  let loadVersion = 0
   const rows = ref([])
   const masters = ref(null)
   const tables = ref(null) // ตารางข้อมูลของชุดที่ใช้สร้างตารางสอนนี้
@@ -15,7 +17,8 @@ export const useScheduleStore = defineStore('schedule', () => {
   const error = ref('')
 
   async function load(id) {
-    if (!id || (id === scheduleId.value && masters.value)) return
+    if (!id || (id === scheduleId.value && masters.value && !loading.value)) return
+    const version = ++loadVersion
     loading.value = true
     error.value = ''
     latePeriodNotices.value = []
@@ -32,6 +35,8 @@ export const useScheduleStore = defineStore('schedule', () => {
         m = mastersFromTables(Object.fromEntries(Object.entries(t).map(([k, v]) => [k, { rows: v }])))
         m.subjects.HOMEROOM ??= 'กิจกรรมโฮมรูม'
       }
+      if (version !== loadVersion) return
+      events.value = data.events ?? []
       rows.value = data.rows
       tables.value = t
       masters.value = m
@@ -40,16 +45,26 @@ export const useScheduleStore = defineStore('schedule', () => {
       appliedRules.value = data.rules ?? {}
       scheduleId.value = id
     } catch (e) {
+      if (version !== loadVersion) return
+      events.value = []
       rows.value = []
       tables.value = null
       masters.value = null
       scheduleId.value = ''
       error.value = e.message
     } finally {
-      loading.value = false
+      if (version === loadVersion) loading.value = false
     }
   }
-  const cells = computed(() => (masters.value ? buildCells(rows.value, masters.value) : []))
+  const cells = computed(() => (masters.value ? buildCells(rows.value, masters.value, events.value) : []))
 
-  return { scheduleId, rows, masters, tables, latePeriodNotices, analytics, appliedRules, loading, error, cells, load }
+  function applyEdit(result) {
+    if (result.scheduleId !== scheduleId.value || !result.saved) return
+    events.value = result.events
+    rows.value = result.rows
+    analytics.value = result.analytics
+    latePeriodNotices.value = result.latePeriodNotices ?? []
+  }
+
+  return { events, applyEdit, scheduleId, rows, masters, tables, latePeriodNotices, analytics, appliedRules, loading, error, cells, load }
 })
