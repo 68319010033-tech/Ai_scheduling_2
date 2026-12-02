@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { AppError } from '../lib/errors.js'
+import { applyScheduleEdit, findAvailableSlots } from '../lib/scheduleEditor.js'
 import { validateSchedule } from '../lib/validator.js'
 import { requireAuth } from '../middleware/auth.js'
 
@@ -111,6 +112,89 @@ export function createSchedulesRouter(store) {
         name: schedule.name,
         saved: true,
         updatedAt: schedule.updatedAt,
+      })
+    } catch (err) {
+      next(err)
+    }
+  })
+
+  // POST /api/schedules/:id/edit
+  // Manual timetable editing: move, swap, split (down to 1-period block), delete; supports dryRun preview.
+  router.post('/:id/edit', async (req, res, next) => {
+    try {
+      const schedule = await store.getSchedule(req.params.id)
+      assertOwnership(schedule, req.user.id)
+      const ds = await store.getDataset(schedule.datasetId)
+      if (!ds) {
+        throw new AppError(404, 'DATASET_NOT_FOUND', 'ไม่พบชุดข้อมูลต้นทางสำหรับแก้ไขตารางสอน')
+      }
+
+      const { action, dryRun = false, ...payload } = req.body || {}
+      const edited = applyScheduleEdit({
+        schedule,
+        tables: ds.tables,
+        action,
+        payload,
+      })
+
+      const validation = validateSchedule({
+        tables: ds.tables,
+        rows: edited.rows,
+        decisions: ds.decisions || {},
+        rules: schedule.rules,
+      })
+
+      if (!dryRun) {
+        schedule.events = edited.events
+        schedule.rows = edited.rows
+        schedule.latePeriodNotices = edited.latePeriodNotices
+        schedule.analytics = edited.analytics
+        schedule.validation = validation
+        schedule.manuallyEdited = true
+        schedule.updatedAt = new Date().toISOString()
+        await store.saveSchedule(schedule)
+      }
+
+      res.json({
+        scheduleId: schedule.id,
+        action,
+        dryRun: Boolean(dryRun),
+        saved: !dryRun,
+        affectedBlockIds: edited.affectedBlockIds,
+        validation,
+        latePeriodNotices: edited.latePeriodNotices,
+        analytics: edited.analytics,
+        events: edited.events,
+        rows: edited.rows,
+      })
+    } catch (err) {
+      next(err)
+    }
+  })
+
+  // POST /api/schedules/:id/available-slots
+  // Returns all conflict-free target slots for moving a block (or a cut piece of length N).
+  router.post('/:id/available-slots', async (req, res, next) => {
+    try {
+      const schedule = await store.getSchedule(req.params.id)
+      assertOwnership(schedule, req.user.id)
+      const ds = await store.getDataset(schedule.datasetId)
+      if (!ds) {
+        throw new AppError(404, 'DATASET_NOT_FOUND', 'ไม่พบชุดข้อมูลต้นทางสำหรับค้นหาคาบว่าง')
+      }
+
+      const blockId = req.body?.blockId || req.body?.block_id
+      const lengthOverride = req.body?.length ?? null
+      const result = findAvailableSlots({
+        schedule,
+        tables: ds.tables,
+        blockId,
+        lengthOverride,
+      })
+
+      res.json({
+        scheduleId: schedule.id,
+        ...result,
       })
     } catch (err) {
       next(err)
