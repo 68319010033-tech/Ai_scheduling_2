@@ -99,8 +99,9 @@ watch(
   { immediate: true },
 )
 
+const entityCells = computed(() => cellsFor(sch.cells, kind.value, entityId.value))
 const viewCells = computed(() => {
-  const cells = cellsFor(sch.cells, kind.value, entityId.value)
+  const cells = entityCells.value
   if (!selectedRules.value.length) return cells
   return cells.filter((cell) => selectedRules.value.some((rule) =>
     matchesTimetableRule(cell, rule, subjectsById.value, roomsById.value),
@@ -128,8 +129,6 @@ const reasons = {
   duration: 'คาบต่อเนื่องเหลือไม่พอสำหรับทั้งบล็อก',
   room: 'ไม่มีห้องที่ใช้ได้ตลอดช่วงนี้',
   currentRoom: 'ห้องที่กำลังดูไม่ว่างตลอดช่วงนี้',
-  lunch: 'คาบพักกลางวัน',
-  original: 'ตำแหน่งเดิมของบล็อก',
   missing: 'ไม่มีช่วงเวลานี้ในไฟล์คาบเรียน',
   unavailable: 'ระบบไม่เสนอช่วงเวลานี้สำหรับบล็อกที่เลือก',
 }
@@ -237,14 +236,11 @@ async function selectMove(block, drag) {
   try {
     const { options, blocked = [] } = await slotsFor(block.blockId)
     if (version !== selectionVersion || savingMove.value) return
-    const event = sch.events.find(item => item.block_id === block.blockId)
+    const occupied = new Set(entityCells.value.map(cell => cell.day + '-' + cell.period))
+    const isEmptyStart = (day, period) => !LUNCH.includes(period) && !occupied.has(day + '-' + period)
     const bySlot = new Map(blocked.map(item => [String(item.timeslot_id), item.reason]))
     destinations.value = options.flatMap(option => {
       if (!option.timeslot_ids?.length || !option.availableRooms?.length) return []
-      if (event?.timeslot_ids?.every((slot, i) => String(slot) === String(option.timeslot_ids[i]))) {
-        bySlot.set(String(option.timeslot_ids[0]), 'original')
-        return []
-      }
       const keepRoom = option.availableRooms.includes(block.roomId)
       if (kind.value === 'room' && !keepRoom) {
         bySlot.set(String(option.timeslot_ids[0]), 'currentRoom')
@@ -252,7 +248,7 @@ async function selectMove(block, drag) {
       }
       const room = keepRoom ? block.roomId : option.availableRooms[0]
       const day = dayIndex(sch.masters.timeslots[option.timeslot_ids[0]]?.day ?? option.day)
-      if (day < 0) return []
+      if (day < 0 || !isEmptyStart(day, Number(option.periods[0]))) return []
       return [{ ...option, day, room, roomChanged: !keepRoom }]
     })
     const slotIds = new Map(Object.entries(sch.masters.timeslots).map(([id, ts]) => [dayIndex(ts.day) + '-' + Number(ts.period), id]))
@@ -260,8 +256,8 @@ async function selectMove(block, drag) {
     blockedSlots.value = DAY_TH.flatMap((_, day) => periods.flatMap(period => {
       const key = day + '-' + period
       const id = slotIds.get(key)
-      if (allowed.has(id)) return []
-      const reason = LUNCH.includes(period) ? 'lunch' : !id ? 'missing' : bySlot.get(id) || 'unavailable'
+      if (!isEmptyStart(day, period) || allowed.has(id)) return []
+      const reason = !id ? 'missing' : bySlot.get(id) || 'unavailable'
       return [{ key, day, period, reason: reasons[reason] || reasons.unavailable }]
     }))
     moveMessage.value = destinations.value.length ? 'วางหรือแตะช่องสีเขียวเพื่อย้ายทั้งบล็อก' : 'ไม่พบช่วงเวลาว่างสำหรับคาบนี้'
