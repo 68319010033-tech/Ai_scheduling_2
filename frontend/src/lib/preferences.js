@@ -18,6 +18,10 @@ const supportedLocale = (value) => ['th', 'en', 'zh-CN'].includes(value) ? value
 export const locale = ref(supportedLocale(readStorage(STORAGE_LOCALE, 'th')))
 
 const en = {
+  "แบ่งบล็อกของ": "Split lesson",
+  "แบ่งบล็อก": "Split block",
+  "ย้ายหรือแบ่งคาบ": "Move or split lessons",
+  "แบ่งบล็อกแล้ว เลือกส่วนที่ต้องการย้าย": "Block split. Select the part you want to move.",
   "จบการย้ายคาบ": "Finish moving lessons",
   "ย้ายคาบเรียน": "Move lessons",
   "ลากหรือแตะคาบที่ต้องการย้าย": "Drag or select the lesson you want to move.",

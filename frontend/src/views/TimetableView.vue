@@ -113,8 +113,45 @@ const movingBlock = ref(null)
 const destinations = ref([])
 const moveMessage = ref('')
 const savingMove = ref(false)
+const activeEvent = computed(() => sch.events.find(item => item.block_id === movingBlock.value))
+const cutAt = ref(1)
+let dragCard
+function clearDragCard() {
+  dragCard?.remove()
+  dragCard = null
+  window.removeEventListener('pointerup', clearDragCard)
+  window.removeEventListener('pointercancel', clearDragCard)
+  window.removeEventListener('blur', clearDragCard)
+  window.removeEventListener('pointermove', followPointer)
+}
+function followPointer(event) {
+  if (dragCard) {
+    dragCard.style.left = `${event.clientX - 14}px`
+    dragCard.style.top = `${event.clientY - 14}px`
+  }
+}
+function holdLesson(block, event) {
+  if (!editing.value || !block.blockId || savingMove.value || event.pointerType !== 'mouse' || event.button !== 0) return
+  clearDragCard()
+  const source = event.currentTarget
+  const style = getComputedStyle(source)
+  dragCard = document.createElement('div')
+  dragCard.className = 'held-lesson'
+  dragCard.setAttribute('aria-hidden', 'true')
+  dragCard.textContent = [block.subjectId, subjectName(block.subjectId)].filter(Boolean).join(' · ')
+  dragCard.style.backgroundColor = style.backgroundColor
+  dragCard.style.color = style.color
+  dragCard.style.borderColor = style.borderColor
+  document.body.append(dragCard)
+  followPointer(event)
+  window.addEventListener('pointermove', followPointer)
+  window.addEventListener('pointerup', clearDragCard)
+  window.addEventListener('pointercancel', clearDragCard)
+  window.addEventListener('blur', clearDragCard)
+}
 let selectionVersion = 0
 function resetMove() {
+  cutAt.value = 1
   selectionVersion++
   destinations.value = []
   movingBlock.value = null
@@ -125,11 +162,15 @@ function toggleEditing() {
   editing.value = !editing.value
 }
 watch([scheduleId, kind, entityId, selectedRules], resetMove)
-onBeforeUnmount(resetMove)
+onBeforeUnmount(() => { resetMove(); clearDragCard() })
 
 async function selectMove(block, drag) {
   if (!editing.value || savingMove.value || !block.blockId || sch.scheduleId !== scheduleId.value) return
   if (drag) {
+    if (dragCard) {
+      drag.dataTransfer.setDragImage(dragCard, 14, 14)
+      requestAnimationFrame(clearDragCard)
+    }
     drag.dataTransfer.effectAllowed = 'move'
     drag.dataTransfer.setData('text/plain', block.blockId)
   }
@@ -137,10 +178,11 @@ async function selectMove(block, drag) {
   resetMove()
   const version = selectionVersion
   movingBlock.value = block.blockId
+  cutAt.value = Math.max(1, (activeEvent.value?.timeslot_ids.length ?? 1) - 1)
   moveMessage.value = 'กำลังค้นหาช่องว่าง…'
   try {
     const { options } = await getAvailableSlots(scheduleId.value, block.blockId)
-    if (version !== selectionVersion) return
+    if (version !== selectionVersion || savingMove.value) return
     const event = sch.events.find(item => item.block_id === block.blockId)
     destinations.value = options.flatMap(option => {
       if (!option.timeslot_ids?.length || !option.availableRooms?.length) return []
@@ -161,9 +203,18 @@ async function selectMove(block, drag) {
 async function placeMove(target, drag) {
   if (savingMove.value || !destinations.value.includes(target) || !movingBlock.value) return
   if (drag && drag.dataTransfer.getData('text/plain') !== String(movingBlock.value)) return
+  await saveEdit({ action: 'move', blockId: movingBlock.value, timeslotIds: target.timeslot_ids, roomId: target.room })
+}
+
+async function splitBlock() {
+  const length = activeEvent.value?.timeslot_ids?.length ?? 0
+  if (savingMove.value || !Number.isInteger(cutAt.value) || cutAt.value < 1 || cutAt.value >= length) return
+  await saveEdit({ action: 'split', blockId: movingBlock.value, cutAt: cutAt.value })
+}
+
+async function saveEdit(payload) {
   const id = scheduleId.value
   const version = selectionVersion
-  const payload = { action: 'move', blockId: movingBlock.value, timeslotIds: target.timeslot_ids, roomId: target.room }
   savingMove.value = true
   moveMessage.value = 'กำลังตรวจสอบและบันทึก…'
   try {
@@ -177,7 +228,7 @@ async function placeMove(target, drag) {
     sch.applyEdit(result)
     if (version === selectionVersion) {
       resetMove()
-      moveMessage.value = 'บันทึกตำแหน่งใหม่แล้ว'
+      moveMessage.value = payload.action === 'split' ? 'แบ่งบล็อกแล้ว เลือกส่วนที่ต้องการย้าย' : 'บันทึกตำแหน่งใหม่แล้ว'
     }
   } catch (error) {
     if (version === selectionVersion) moveMessage.value = error.message
@@ -490,8 +541,17 @@ async function downloadImage() {
 
         <div v-if="!isMock && !sch.loading && sch.events.some(item => item.block_id)" class="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
           <button type="button" class="workflow-secondary" :disabled="savingMove" :aria-pressed="editing" @click="toggleEditing">
-            {{ editing ? 'จบการย้ายคาบ' : 'ย้ายคาบเรียน' }}
+            {{ editing ? 'จบการย้ายคาบ' : 'ย้ายหรือแบ่งคาบ' }}
           </button>
+          <div v-if="editing && activeEvent?.timeslot_ids?.length > 1" class="flex flex-wrap items-center gap-2">
+            <label class="text-sm font-medium">
+              <span>แบ่งบล็อกของ</span> <strong>{{ activeEvent.subject_id }}</strong>
+              <select v-model.number="cutAt" :disabled="savingMove" class="ml-1 rounded-lg border border-slate-300 bg-white px-2 py-2 text-slate-900">
+                <option v-for="n in activeEvent.timeslot_ids.length - 1" :key="n" :value="n">{{ n }} + {{ activeEvent.timeslot_ids.length - n }}</option>
+              </select>
+            </label>
+            <button type="button" class="workflow-secondary" :disabled="savingMove" @click="splitBlock">แบ่งบล็อก</button>
+          </div>
           <p v-if="editing" role="status" class="text-sm text-slate-700">{{ moveMessage || 'ลากหรือแตะคาบที่ต้องการย้าย' }}</p>
         </div>
 
@@ -547,7 +607,7 @@ async function downloadImage() {
                 :class="[{ 'cursor-grab': editing && b.blockId, 'ring-2 ring-primary-700': editing && movingBlock === b.blockId }, mode === 'formal' ? 'schedule-formal-lesson border-r border-b border-black bg-white' : 'schedule-lesson rounded-lg border-2 shadow-sm']"
                 :style="blockStyle(b)" :aria-label="`${[b.subjectId, subjectName(b.subjectId)].filter(Boolean).join(' ')}, ${DAY_TH[b.day]}, ${hhmm(b.start)} ถึง ${hhmm(b.end)}`"
                 :draggable="editing && !!b.blockId && !savingMove"
-                @dragstart="selectMove(b, $event)" @click="editing ? selectMove(b) : open(b)">
+                @pointerdown="holdLesson(b, $event)" @dragend="clearDragCard" @dragstart="selectMove(b, $event)" @click="editing ? selectMove(b) : open(b)">
                 <span class="font-bold [overflow-wrap:anywhere]">{{ b.subjectId }}</span>
                 <span v-if="subjectName(b.subjectId)" :data-no-translate="b.subjectId === 'HOMEROOM' ? null : ''" :class="{ 'line-clamp-2': b.span === 1 }" class="schedule-subject-name font-medium [overflow-wrap:anywhere]">{{ subjectName(b.subjectId) }}</span>
                 <span v-for="(line, li) in lines(b).filter(Boolean)" :key="li" :data-no-translate="line.startsWith('ร่วมกับ ') ? null : ''"
@@ -624,6 +684,19 @@ async function downloadImage() {
   </main>
 </template>
 <style scoped>
+:global(.held-lesson) {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  max-width: min(18rem, 80vw);
+  padding: .65rem .85rem;
+  border: 2px solid;
+  border-radius: .65rem;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 22%);
+  font-size: .875rem;
+  font-weight: 700;
+}
+
 @media (max-width: 47.999rem) {
   .timetable-viewport .schedule-subject-name {
     display: none;
