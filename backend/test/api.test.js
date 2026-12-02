@@ -587,6 +587,29 @@ test('Manual schedule editing: available-slots, split to 1-period block, move, s
     assert.equal(swapRes.status, 200)
     assert.equal(swapRes.data.affectedBlockIds.length, 2)
 
+    // 5b. Split a 2-period block in place (1 + 1) then merge them back into 1 block of 2 periods
+    const mergeTarget = swapRes.data.events.find((e) => e.timeslot_ids.length === 2)
+    const splitInPlace = await client.request('POST', `/api/schedules/${scheduleId}/edit`, {
+      action: 'split',
+      blockId: mergeTarget.block_id,
+      cutAt: 1,
+    })
+    assert.equal(splitInPlace.status, 200)
+    const [mPartA, mPartB] = splitInPlace.data.affectedBlockIds
+    const mergeRes = await client.request('POST', `/api/schedules/${scheduleId}/edit`, {
+      action: 'merge',
+      blockIdA: mPartA,
+      blockIdB: mPartB,
+    })
+    assert.equal(mergeRes.status, 200)
+    assert.equal(mergeRes.data.saved, true)
+    assert.equal(mergeRes.data.affectedBlockIds.length, 1)
+    const mergedBlock = mergeRes.data.events.find(
+      (e) => e.block_id === mergeRes.data.affectedBlockIds[0]
+    )
+    assert.equal(mergedBlock.timeslot_ids.length, 2)
+    assert.equal(mergedBlock.room_id, mergeTarget.room_id)
+
     // 6. Delete the 1-period cut block -> validator flags missing workload cleanly
     const delRes = await client.request('POST', `/api/schedules/${scheduleId}/edit`, {
       action: 'delete',
